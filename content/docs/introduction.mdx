@@ -31,9 +31,10 @@ description: An open-source, self-hosted static site generator for documentation
 - **Editor**: A live Markdown editor under Tools (`/dashboard/editor`) for
   drafting and previewing formatting before publishing a page.
 
-- **Drift check**: A Tools pane that lists suggested fixes for pages that drift
-  out of date, with status badges so you can review, accept, or dismiss each
-  one.
+- **Drift check**: Flags pages that drift out of date when another page
+  changes. Before a pull request merges, it posts each stale page as a review
+  comment with a suggested fix. After it merges, a Tools pane lists suggested
+  fixes with status badges so you can review, accept, or dismiss each one.
 
 - **AI-readable Markdown mirror**: {{productName}} publishes a plain Markdown
   copy of each page at its URL plus `.md`, such as `/quickstart.md`, and lists

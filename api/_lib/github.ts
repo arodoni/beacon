@@ -56,7 +56,10 @@ export async function getFileContent(
   }
 }
 
-/** Lists the repo-relative paths of every `.mdx` file directly under `folder`. */
+/**
+ * Lists the repo-relative paths of every `.mdx` file under `folder`, including
+ * nested folders, with one Git Trees API call for the whole repo.
+ */
 export async function listMdxFiles(
   octokit: Octokit,
   owner: string,
@@ -64,7 +67,12 @@ export async function listMdxFiles(
   folder: string,
   ref: string,
 ): Promise<string[]> {
-  const { data } = await octokit.repos.getContent({ owner, repo, path: folder, ref });
-  if (!Array.isArray(data)) return [];
-  return data.filter((entry) => entry.type === "file" && entry.name.endsWith(".mdx")).map((entry) => entry.path);
+  const { data } = await octokit.git.getTree({ owner, repo, tree_sha: ref, recursive: "1" });
+  if (data.truncated) {
+    console.warn(`[doc-update] Git tree for ${ref} was truncated; some doc pages may be missing.`);
+  }
+  const prefix = `${folder}/`;
+  return data.tree
+    .filter((entry) => entry.type === "blob" && entry.path?.startsWith(prefix) && entry.path.endsWith(".mdx"))
+    .map((entry) => entry.path as string);
 }

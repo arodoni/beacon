@@ -2,8 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { loadConfig, isWatchedPath } from "./_lib/config.js";
 import { verifySignature } from "./_lib/verify-signature.js";
 import { createGithubClient, getChangedFiles, getFileContent, listMdxFiles } from "./_lib/github.js";
-import { buildSystemPrompt, buildUserContent } from "./_lib/prompt.js";
-import { proposeDocUpdates } from "./_lib/claude.js";
+import { formatUsage, maxInputCharsFromEnv, runDriftCheck } from "./_lib/drift.js";
 import { suggestionAlreadyExists, writeSuggestion } from "./_lib/blob.js";
 import type { PullRequestWebhookPayload, StoredSuggestion } from "./_lib/types.js";
 
@@ -100,9 +99,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const mergeSha = payload.pull_request.merge_commit_sha;
 
   const changedFiles = await getChangedFiles(octokit, owner, repo, baseSha, mergeSha);
-  const triggeringFiles = changedFiles.filter((file) => isWatchedPath(file.path, config));
 
-  if (triggeringFiles.length === 0) {
+  if (!changedFiles.some((file) => isWatchedPath(file.path, config))) {
     respond(res, 200, { ok: true, skipped: "no watched paths changed" });
     return;
   }
@@ -112,55 +110,53 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const triggeringPaths = new Set(triggeringFiles.map((f) => f.path));
-
   const [allDocPaths, navConfigContent, docsClaudeMd] = await Promise.all([
     listMdxFiles(octokit, owner, repo, config.watchedDocsFolder, mergeSha),
     getFileContent(octokit, owner, repo, config.watchedNavConfigPath, mergeSha),
     getFileContent(octokit, owner, repo, `${config.watchedDocsFolder}/CLAUDE.md`, mergeSha),
   ]);
 
-  const otherDocPaths = allDocPaths.filter((path) => !triggeringPaths.has(path));
-  const otherDocs = (
-    await Promise.all(
-      otherDocPaths.map(async (path) => {
-        const content = await getFileContent(octokit, owner, repo, path, mergeSha);
-        return content !== null ? { path, content } : null;
-      }),
-    )
-  ).filter((doc): doc is { path: string; content: string } => doc !== null);
+  const docs = new Map<string, string>();
+  await Promise.all(
+    allDocPaths.map(async (path) => {
+      const content = await getFileContent(octokit, owner, repo, path, mergeSha);
+      if (content !== null) docs.set(path, content);
+    }),
+  );
 
-  const systemPrompt = buildSystemPrompt(config, docsClaudeMd ?? "(no CLAUDE.md found)");
-  const userContent = buildUserContent({
-    sourcePrNumber: prNumber,
-    sourcePrTitle: payload.pull_request.title,
-    triggeringDiffs: triggeringFiles.map((f) => ({ path: f.path, patch: f.patch })),
-    otherDocs,
-    navConfigContent: navConfigContent ?? "(content/nav.config.ts not found)",
+  const outcome = await runDriftCheck({
+    mode: "merged",
+    config,
+    apiKey: anthropicApiKey,
+    pr: { number: prNumber, title: payload.pull_request.title },
+    changedFiles,
+    docs,
+    navConfigContent,
+    docsClaudeMd,
+    maxInputChars: maxInputCharsFromEnv(),
   });
 
-  const result = await proposeDocUpdates({ apiKey: anthropicApiKey, systemPrompt, userContent });
-
-  if (!result.needs_update) {
-    console.log(`[doc-update] PR #${prNumber}: no update needed. ${result.summary}`);
-    respond(res, 200, { ok: true, needsUpdate: false, summary: result.summary });
+  if (outcome.status === "skipped") {
+    console.log(`[doc-update] PR #${prNumber}: skipped - ${outcome.reason}`);
+    respond(res, 200, { ok: true, skipped: outcome.reason });
     return;
   }
 
-  const acceptedFiles = result.files.filter(
-    (file) =>
-      file.path.startsWith(`${config.watchedDocsFolder}/`) &&
-      file.path.endsWith(".mdx") &&
-      !triggeringPaths.has(file.path),
-  );
-  const acceptedNavConfig =
-    result.nav_config_content !== null && !triggeringPaths.has(config.watchedNavConfigPath)
-      ? result.nav_config_content
-      : null;
+  console.log(`[doc-update] PR #${prNumber}: ${formatUsage(outcome.usage)}`);
 
-  if (acceptedFiles.length === 0 && acceptedNavConfig === null) {
-    console.log(`[doc-update] PR #${prNumber}: needs_update was true but no valid content survived filtering - treating as no-op. ${result.summary}`);
-    respond(res, 200, { ok: true, needsUpdate: false, summary: result.summary });
+  if (outcome.status === "clean") {
+    console.log(`[doc-update] PR #${prNumber}: no update needed. ${outcome.summary}`);
+    respond(res, 200, { ok: true, needsUpdate: false, summary: outcome.summary });
+    return;
+  }
+
+  for (const { edit, reason } of outcome.rejected) {
+    console.log(`[doc-update] PR #${prNumber}: rejected edit to ${edit.path}: ${reason}`);
+  }
+
+  if (outcome.files.length === 0 && outcome.navConfigContent === null) {
+    console.log(`[doc-update] PR #${prNumber}: drift found but no edit applied cleanly - treating as no-op. ${outcome.summary}`);
+    respond(res, 200, { ok: true, needsUpdate: false, summary: outcome.summary });
     return;
   }
 
@@ -168,9 +164,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     sourcePrNumber: prNumber,
     sourcePrUrl: payload.pull_request.html_url,
     sourcePrTitle: payload.pull_request.title,
-    summary: result.summary,
-    files: acceptedFiles,
-    navConfigContent: acceptedNavConfig,
+    summary: outcome.summary,
+    files: outcome.files,
+    navConfigContent: outcome.navConfigContent,
     generatedAt: new Date().toISOString(),
     status: "pending",
   };
@@ -178,7 +174,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const blobUrl = await writeSuggestion(prNumber, suggestion);
 
   console.log(`[doc-update] PR #${prNumber}: suggestion written to ${blobUrl}`);
-  console.log(`[doc-update] Summary: ${result.summary}`);
+  console.log(`[doc-update] Summary: ${outcome.summary}`);
 
-  respond(res, 200, { ok: true, needsUpdate: true, blobUrl, summary: result.summary });
+  respond(res, 200, { ok: true, needsUpdate: true, blobUrl, summary: outcome.summary });
 }
