@@ -86,6 +86,21 @@ If it fails with `EOTP`, the account uses 2FA. Ask the user for the current
 code and run `npm publish --otp=<code>`, or ask them to run `npm publish`
 themselves.
 
+The new version can take a few minutes to appear after a successful publish,
+because npm holds it while it validates the package. During that time,
+`npm view` still shows the old version, and a second `npm publish` fails with
+`E409 Conflict ... Cannot publish over previously staged version`. Neither
+means the publish failed. Don't retry the publish or bump to another version.
+Wait a minute, then check again, bypassing the cache:
+
+```bash
+npm view create-beacon-docs dist-tags --prefer-online
+```
+
+Only if the version still hasn't appeared after several minutes, ask the user
+to check the package page on npmjs.com, and consider bumping to the next
+version.
+
 ## 6. Commit the version bump
 
 The bump is now an uncommitted change on main. Move it to a branch and commit
