@@ -18,10 +18,10 @@
 import { readFileSync, readdirSync, appendFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { Octokit } from "@octokit/rest";
-import { WATCH_CONFIG, isWatchedPath, type WatchConfig } from "../api/_lib/config.ts";
-import { commentableLines, firstAddedLine } from "../api/_lib/diff.ts";
-import { formatUsage, maxInputCharsFromEnv, runDriftCheck, type ChangedFileInput } from "../api/_lib/drift.ts";
-import type { DocEdit, DriftFinding } from "../api/_lib/types.ts";
+import { WATCH_CONFIG, isWatchedPath, type WatchConfig } from "../src/drift/config.ts";
+import { commentableLines, firstAddedLine } from "../src/drift/diff.ts";
+import { formatUsage, maxInputCharsFromEnv, runDriftCheck, type ChangedFileInput } from "../src/drift/drift.ts";
+import type { DocEdit, DriftFinding } from "../src/drift/types.ts";
 
 const MARKER = "<!-- beacon-drift-check -->";
 

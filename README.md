@@ -56,6 +56,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - `src/app/api/v1/` - static route handlers for the REST API (`docs.json`, `docs/[slug]`, `nav.json`, `openapi.json`).
 - `src/app/search-index.json/`, `src/app/llms.txt/`, `src/app/llms-full.txt/` - static route handlers serving the search index and the LLM-readable site files.
 - `src/app/sitemap.ts`, `src/app/robots.ts` - `sitemap.xml` and `robots.txt`.
+- `src/drift/` - the drift check's logic, run by `scripts/drift-check-pr.ts` from the `.github/workflows/drift-check.yml` GitHub Action.
 - `src/components/docs/` - the docs shell and MDX components, including `Sidebar`, `TopBar`, `SearchDialog`, `Mdx` (the MDX compiler/renderer), `Callout`, `Steps`, and `ApiOperation`.
 - `src/components/ThemeToggle.tsx` - the dark mode toggle.
 - `src/components/MarkdownWorkspace.tsx` - the Editor's live preview component.
