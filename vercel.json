@@ -1,9 +1,4 @@
 {
-  "functions": {
-    "api/github-webhook.ts": {
-      "maxDuration": 60
-    }
-  },
   "headers": [
     {
       "source": "/api/v1/(.*)",

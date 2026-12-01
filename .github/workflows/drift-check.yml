@@ -1,0 +1,64 @@
+name: Drift check
+
+# Checks a pull request for doc drift once, when it's ready for review, and
+# posts findings as review threads. Off until the repository variable
+# DRIFT_CHECK_ENABLED is set to "true". See content/docs/doc-updates.mdx.
+#
+# No workflow-level `paths:` filter on purpose: if this check is ever made
+# required, a filtered-out run would leave it pending forever. The script
+# exits early when no watched docs changed instead.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: drift-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  drift-check:
+    # Skip drafts, and skip fork PRs, which don't get secrets.
+    if: >-
+      vars.DRIFT_CHECK_ENABLED == 'true' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # Run the drift check code from the base branch, not from the PR.
+      - name: Check out base branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      # The PR's docs are only read as data, never run.
+      - name: Check out PR content
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr-content
+          sparse-checkout: content
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Run drift check
+        run: npx tsx scripts/drift-check-pr.ts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_CONTENT_DIR: pr-content
+          DRIFT_MAX_INPUT_CHARS: ${{ vars.DRIFT_MAX_INPUT_CHARS }}

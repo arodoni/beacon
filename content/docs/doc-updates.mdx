@@ -1,80 +1,72 @@
 ---
 title: Check for Drift in Documentation
-description: How {{productName}}'s drift check uses a GitHub webhook to flag doc pages that go stale when another doc page changes, and where to find its suggestions.
+description: How {{productName}}'s drift check uses a GitHub Action to flag doc pages that a pull request makes stale, and posts each finding as a review comment with a suggested fix before the pull request merges.
 ---
 
 # Check for Drift in Documentation
 
-The drift check finds documentation pages that have gone out of date. When a pull request merges into `main` and touches a documentation page under `content/docs/**/*.mdx` or `content/nav.config.ts`, a GitHub webhook checks whether the change makes any *other* documentation page stale - a broken cross-reference, terminology that no longer matches, or a described behavior that now conflicts - and writes a suggested fix for a person to review. It never edits, commits, or opens a pull request itself.
+The drift check finds documentation pages that a pull request makes out of date. When a pull request touches a documentation page under `content/docs/**/*.mdx` or `content/nav.config.ts`, a GitHub Action asks whether the change makes any *other* documentation page stale - a broken cross-reference, terminology that no longer matches, or a described behavior that now conflicts.
 
-<Callout type="warning">
-  Don't turn on the drift check for a private repository. The drift check sends your documentation content to the Anthropic API and stores suggested fixes, including full page content, at public URLs that anyone can read without signing in.
+The drift check posts each stale page it finds as a review comment on the pull request, with a suggested fix, so you can fix the page before the pull request merges. It never edits, commits, or opens a pull request itself.
+
+<Callout type="note">
+  The drift check sends the pull request's diff and your documentation content to the Anthropic API.
 </Callout>
 
 ## What it checks for
 
 - Cross-references that break, such as a link to a heading anchor that was renamed
+
 - Terminology or option names that changed in one page but are still used elsewhere
+
 - Described behavior or examples that now conflict with the change
 
 - A `nav.config.ts` restructure that a page's own content no longer reflects
 
 <Callout type="note">
-  The drift check only proposes edits to pages that weren't already changed in the triggering pull request.
+  The drift check only suggests edits to pages that the pull request didn't already change.
 </Callout>
 
 ## How it works
 
-1. A GitHub webhook (registered on the `{{projectName}}` repository, subscribed to Pull request events) calls a Vercel serverless function at `/api/github-webhook` whenever a pull request merges.
-2. The function verifies the request's signature, then checks whether the merge actually touched a watched path. Anything else is a no-op.
-3. It reads the diff and every other current documentation page using a **read-only** GitHub token - it has no permission to write anything back to the repository.
-4. It asks Claude whether any other page is now stale, using a forced structured response so the output is always well-formed.
-5. If a fix is warranted, it writes a JSON suggestion (a summary plus full proposed file contents) to Vercel Blob storage and logs the URL. If nothing needs to change, it does nothing further.
+1. The `.github/workflows/drift-check.yml` workflow runs once per pull request, when the pull request is opened, reopened, or marked ready for review. It skips draft pull requests, so you can push changes to a draft without paying for a check on every push.
 
-## Where to find a suggestion
+2. It checks whether the pull request touches a watched path. If it doesn't, or if the changes only touch whitespace or line wrapping, the check stops without calling Claude.
 
-There's no notification - checking is pull-based. After merging a change that touches a watched path:
+3. It reads the pull request's diff and every other documentation page, including pages in nested folders.
 
-- **The in-app dashboard** at `/dashboard` - lists every suggestion with its summary, touched files, and status, newest first. This is the easiest way to review suggestions day to day.
-- **Vercel Runtime Logs** (Observability tab) - look for a line like `[doc-update] PR #<N>: suggestion written to <url>`, plus a one-line summary.
-- **The Blob store's file browser** (Storage tab → the connected store → Browser) - every suggestion lands at a predictable path, `doc-suggestions/pr-<PR number>.json`, so you can look one up by PR number directly.
+4. It asks Claude whether any other page is now stale. Claude proposes small find-and-replace edits, not whole files.
 
-A suggestion is a plain JSON file - a public URL you can open directly, containing the proposed full file contents for you to copy into a normal branch/commit/PR if you agree with it.
+5. It keeps an edit only if the edit's original text appears exactly once in the target page, and drops any edit to a file outside the watched paths or to a file the pull request already changed.
 
-## Reviewing a suggestion
+6. For each stale page, it posts a review comment on the changed line that caused it, with the suggested fix. It doesn't post the same finding twice.
 
-Every suggestion has a `status`: `pending` (the default), `accepted`, or `dismissed`. On the dashboard, a pending suggestion shows **Accept** and **Dismiss** buttons; clicking either calls `PATCH /api/doc-suggestion-status` with the PR number and new status, which updates the `status` field on the same blob and re-renders it as a badge. Marking a status doesn't apply the suggested file changes anywhere - it's just a record that someone reviewed it, so you still copy the proposed content into a normal branch/commit/PR yourself if you agree with it.
+Fix the page in the same pull request, or resolve the conversation if no change is needed. The workflow's run summary shows the result, and its log shows the number of tokens the Claude call used.
 
-The dashboard itself has no login, so this endpoint is protected by a separate shared secret instead: the first time you click Accept or Dismiss in a browser tab, it prompts for the secret and reuses it for the rest of that tab's session. A wrong or missing secret returns `401` and clears the cached value so the next click re-prompts.
+To run the check again, convert the pull request to a draft and mark it ready for review, or re-run the workflow job.
+
+## Turn on the drift check
+
+The drift check is off until you turn it on:
+
+1. In your GitHub repository, go to **Settings > Secrets and variables > Actions**.
+
+2. On the **Secrets** tab, add an `ANTHROPIC_API_KEY` repository secret.
+
+3. On the **Variables** tab, add a `DRIFT_CHECK_ENABLED` repository variable with the value `true`.
+
+4. Optional: to block merging until someone resolves each finding, go to **Settings > Rules > Rulesets**, edit or create a ruleset for `main`, and turn on **Require a pull request before merging > Require conversation resolution before merging**.
 
 ## Configuration
 
-The watched repository and folder are read from environment variables:
+To change the maximum amount of text the drift check sends to Claude, add a `DRIFT_MAX_INPUT_CHARS` repository variable. The default is `400000` characters, about 100,000 tokens. If the changed files and the other documentation pages don't fit, the drift check skips the pull request and says why in the run summary, instead of checking only some of the pages.
 
-| Variable                        | Default                    |
-| -------------------------------- | --------------------------- |
-| `GITHUB_REPO_OWNER`              | none - required              |
-| `GITHUB_REPO_NAME`               | none - required              |
-| `WATCHED_DOCS_FOLDER`            | `content/docs`               |
-| `WATCHED_NAV_CONFIG_PATH`        | `content/nav.config.ts`      |
-| `DOC_UPDATE_AUTOMATION_ENABLED`  | `false`                      |
+## What it can and can't do
 
-`GITHUB_REPO_OWNER` and `GITHUB_REPO_NAME` must always be set explicitly - they have no default. `WATCHED_DOCS_FOLDER` and `WATCHED_NAV_CONFIG_PATH` are optional and can be overridden if the target repo's folder layout ever differs from {{productName}}'s own.
+- It doesn't run on pull requests from forks, because GitHub doesn't give fork pull requests access to repository secrets.
 
-The drift check is **disabled by default**. Set `DOC_UPDATE_AUTOMATION_ENABLED` to the literal string `true` to turn it on. When disabled, the webhook handler responds immediately without verifying the signature, reading the diff, or calling Claude.
+- It runs the drift check code from the `main` branch, and only reads the pull request's `content/` folder. It never runs code from the pull request.
 
-Four secrets are required as Vercel environment variables:
+- Its only write to GitHub is the review comment, made with the workflow's `GITHUB_TOKEN`. GitHub creates that token for each run and revokes it when the run ends, so there's no long-lived write token to leak. The token can't push, approve, or merge.
 
-| Variable               | Purpose                                                                 |
-| ----------------------- | ------------------------------------------------------------------------ |
-| `ANTHROPIC_API_KEY`     | Calls the Claude API to judge staleness and draft a fix.                |
-| `GITHUB_WEBHOOK_SECRET` | Verifies incoming webhook requests actually came from GitHub.           |
-| `GITHUB_READ_TOKEN`     | A fine-grained GitHub PAT scoped to Contents: Read-only on this repo alone - no write access of any kind. |
-| `DASHBOARD_API_SECRET`  | A shared secret guarding `PATCH /api/doc-suggestion-status`, since the dashboard itself has no login. Any value works; generate one with `openssl rand -hex 32`. |
-
-A connected Vercel Blob store provides the remaining credential automatically (via short-lived OIDC tokens), with no manual token to configure.
-
-## Why it never writes to GitHub
-
-An earlier design had the drift check open its own pull request, which needed a GitHub token with write access to contents, pull requests, and issues. The current design needs none of that: the read-only token can't push a commit, open a PR, or touch anything else in the repository even if it were compromised. The tradeoff is that suggestions are pull-based rather than showing up as a ready-to-merge PR - see [Where to find a suggestion](#where-to-find-a-suggestion) above.
-
+- At worst, a bad finding is a misleading comment that you resolve.

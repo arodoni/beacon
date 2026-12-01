@@ -21,10 +21,7 @@ export const nav: NavGroup[] = [
   },
   {
     title: "Tools",
-    href: "/dashboard",
-    items: [
-      { title: "Drift Check", href: "/dashboard" },
-      { title: "Editor", href: "/dashboard/editor" },
-    ],
+    href: "/dashboard/editor",
+    items: [{ title: "Editor", href: "/dashboard/editor" }],
   },
 ];

@@ -11,13 +11,12 @@
     "postbuild": "node scripts/check-api-output.mjs",
     "start": "serve out",
     "lint": "eslint",
-    "test:unit": "tsx --test api/_lib/*.test.ts src/lib/*.test.ts",
+    "test:unit": "tsx --test src/drift/*.test.ts src/lib/*.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",
     "@octokit/rest": "^22.0.1",
-    "@vercel/blob": "^2.6.1",
     "fuse.js": "^7.1.0",
     "github-slugger": "^2.0.0",
     "gray-matter": "^4.0.3",
