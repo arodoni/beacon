@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig } from "./config.ts";
+import { WATCH_CONFIG } from "./config.ts";
 import { runDriftCheck, type DriftInput } from "./drift.ts";
 import type { ProposeDocUpdatesResult } from "./types.ts";
 
-const config = loadConfig({});
+const config = WATCH_CONFIG;
 const usage = { inputTokens: 100, outputTokens: 10 };
 
 function input(overrides: Partial<DriftInput>, result?: ProposeDocUpdatesResult): DriftInput {

@@ -18,7 +18,7 @@
 import { readFileSync, readdirSync, appendFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { Octokit } from "@octokit/rest";
-import { loadConfig, isWatchedPath, type WatchConfig } from "../api/_lib/config.ts";
+import { WATCH_CONFIG, isWatchedPath, type WatchConfig } from "../api/_lib/config.ts";
 import { commentableLines, firstAddedLine } from "../api/_lib/diff.ts";
 import { formatUsage, maxInputCharsFromEnv, runDriftCheck, type ChangedFileInput } from "../api/_lib/drift.ts";
 import type { DocEdit, DriftFinding } from "../api/_lib/types.ts";
@@ -85,7 +85,7 @@ function findingBody(finding: DriftFinding, edits: DocEdit[], anchoredElsewhere:
 }
 
 async function main(): Promise<void> {
-  const config = loadConfig();
+  const config = WATCH_CONFIG;
   const event = JSON.parse(readFileSync(requireEnv("GITHUB_EVENT_PATH"), "utf-8")) as PullRequestEvent;
   const contentDir = requireEnv("PR_CONTENT_DIR");
   const octokit = new Octokit({ auth: requireEnv("GITHUB_TOKEN") });

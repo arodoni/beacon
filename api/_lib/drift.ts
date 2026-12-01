@@ -6,11 +6,11 @@ import { proposeDocUpdates } from "./claude.js";
 import type { DocEdit, DriftFinding, ProposedFile, TokenUsage } from "./types.js";
 
 /**
- * The shared drift check, used by both the pre-merge GitHub Action
- * (scripts/drift-check-pr.ts) and the post-merge webhook (api/github-webhook.ts).
- * It takes what changed and the current docs, and returns findings plus fixed
- * file contents. It does no I/O of its own besides the one Claude call, so the
- * two entry points can't drift apart in how they judge staleness.
+ * The shared drift check, used by the pre-merge GitHub Action
+ * (scripts/drift-check-pr.ts). It takes what changed and the current docs, and
+ * returns findings plus fixed file contents. It does no I/O of its own besides
+ * the one Claude call, so a future post-merge entry point can reuse it and
+ * judge staleness the same way.
  */
 
 /** About 100k input tokens at ~4 characters per token. Override with DRIFT_MAX_INPUT_CHARS. */

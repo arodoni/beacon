@@ -52,12 +52,11 @@ Open [http://localhost:3000](http://localhost:3000).
 - `content/nav.config.ts` - sidebar structure.
 - `src/lib/content.ts` - content loading, nav validation, and search-index generation, shared by the pages and the search route.
 - `src/lib/openapi.ts`, `src/lib/api.ts` - OpenAPI parsing for the API reference pages, and the data behind the REST API.
-- `src/app/(site)/` - the docs shell (layout, sidebar, top bar) and routes: `page.tsx` (home/introduction), `[...slug]/page.tsx` (catch-all for other docs), `dashboard/page.tsx` (the drift check), `dashboard/editor/page.tsx` (the live editor), `not-found.tsx`.
+- `src/app/(site)/` - the docs shell (layout, sidebar, top bar) and routes: `page.tsx` (home/introduction), `[...slug]/page.tsx` (catch-all for other docs), `dashboard/editor/page.tsx` (the live editor), `not-found.tsx`.
 - `src/app/api/v1/` - static route handlers for the REST API (`docs.json`, `docs/[slug]`, `nav.json`, `openapi.json`).
 - `src/app/search-index.json/`, `src/app/llms.txt/`, `src/app/llms-full.txt/` - static route handlers serving the search index and the LLM-readable site files.
 - `src/app/sitemap.ts`, `src/app/robots.ts` - `sitemap.xml` and `robots.txt`.
 - `src/components/docs/` - the docs shell and MDX components, including `Sidebar`, `TopBar`, `SearchDialog`, `Mdx` (the MDX compiler/renderer), `Callout`, `Steps`, and `ApiOperation`.
-- `src/components/dashboard/` - the drift check's `UpdateMonitoringPane`.
 - `src/components/ThemeToggle.tsx` - the dark mode toggle.
 - `src/components/MarkdownWorkspace.tsx` - the Editor's live preview component.
 - `e2e/` - Playwright end-to-end tests.

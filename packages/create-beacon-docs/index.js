@@ -119,8 +119,8 @@ function customize(targetDir, { productName, projectName }) {
   }
 
   // Swap Beacon's docs for the starter pages. Other files in content/docs/
-  // are kept, including CLAUDE.md, which the GitHub webhook reads as the
-  // docs rules for AI updates.
+  // are kept, including CLAUDE.md, which the drift check reads as the
+  // docs rules.
   const docsDir = path.join(targetDir, "content/docs");
   for (const file of readdirSync(docsDir)) {
     if (file.endsWith(".mdx")) rmSync(path.join(docsDir, file));
