@@ -1,13 +1,19 @@
 ---
 title: Check for Drift in Documentation
-description: How {{productName}}'s drift check uses a GitHub Action to flag doc pages that a pull request makes stale, and posts each finding as a review comment with a suggested fix before the pull request merges.
+description: How {{productName}}'s drift check uses GitHub Actions to flag doc pages that a pull request makes stale, with review comments before it merges and a fix pull request after it merges.
 ---
 
 # Check for Drift in Documentation
 
 The drift check finds documentation pages that a pull request makes out of date. When a pull request touches a documentation page under `content/docs/**/*.mdx` or `content/nav.config.ts`, a GitHub Action asks whether the change makes any *other* documentation page stale - a broken cross-reference, terminology that no longer matches, or a described behavior that now conflicts.
 
-The drift check posts each stale page it finds as a review comment on the pull request, with a suggested fix, so you can fix the page before the pull request merges. It never edits, commits, or opens a pull request itself.
+It runs at two points, and you turn on each one separately:
+
+- **Before merge:** it posts each stale page as a review comment on the pull request, with a suggested fix, so you can fix the page in the same pull request. See [Check a pull request before it merges](#check-a-pull-request-before-it-merges).
+
+- **After merge:** if any drift is left after the pull request merges, it opens a fix pull request into `main`, titled `DRIFT CHECK PR`. See [Fix drift after a pull request merges](#fix-drift-after-a-pull-request-merges).
+
+It never approves or merges a pull request. A person reviews and merges every fix.
 
 <Callout type="note">
   The drift check sends the pull request's diff and your documentation content to the Anthropic API.
@@ -29,25 +35,27 @@ The drift check posts each stale page it finds as a review comment on the pull r
 
 ## How it works
 
-1. The `.github/workflows/drift-check.yml` workflow runs once per pull request, when the pull request is opened, reopened, or marked ready for review. It skips draft pull requests, so you can push changes to a draft without paying for a check on every push.
+Both checks work the same way:
 
-2. It checks whether the pull request touches a watched path. If it doesn't, or if the changes only touch whitespace or line wrapping, the check stops without calling Claude.
+1. They check whether the pull request touches a watched path. If it doesn't, or if the changes only touch whitespace or line wrapping, the check stops without calling Claude.
 
-3. It reads the pull request's diff and every other documentation page, including pages in nested folders.
+2. They read the pull request's diff and every other documentation page, including pages in nested folders.
 
-4. It asks Claude whether any other page is now stale. Claude proposes small find-and-replace edits, not whole files.
+3. They ask Claude whether any other page is now stale. Claude proposes small find-and-replace edits, not whole files.
 
-5. It keeps an edit only if the edit's original text appears exactly once in the target page, and drops any edit to a file outside the watched paths or to a file the pull request already changed.
+4. They keep an edit only if the edit's original text appears exactly once in the target page, and drop any edit to a file outside the watched paths or to a file the pull request already changed.
 
-6. For each stale page, it posts a review comment on the changed line that caused it, with the suggested fix. It doesn't post the same finding twice.
+Each workflow's run summary shows the result, and its log shows the number of tokens the Claude call used.
 
-Fix the page in the same pull request, or resolve the conversation if no change is needed. The workflow's run summary shows the result, and its log shows the number of tokens the Claude call used.
+## Check a pull request before it merges
+
+The `.github/workflows/drift-check.yml` workflow runs once per pull request, when the pull request is opened, reopened, or marked ready for review. It skips draft pull requests, so you can push changes to a draft without paying for a check on every push.
+
+For each stale page, it posts a review comment on the changed line that caused it, with the suggested fix. It doesn't post the same finding twice. Fix the page in the same pull request, or resolve the conversation if no change is needed.
 
 To run the check again, convert the pull request to a draft and mark it ready for review, or re-run the workflow job.
 
-## Turn on the drift check
-
-The drift check is off until you turn it on:
+To turn on the pre-merge check:
 
 1. In your GitHub repository, go to **Settings > Secrets and variables > Actions**.
 
@@ -55,7 +63,57 @@ The drift check is off until you turn it on:
 
 3. On the **Variables** tab, add a `DRIFT_CHECK_ENABLED` repository variable with the value `true`.
 
-4. Optional: to block merging until someone resolves each finding, go to **Settings > Rules > Rulesets**, edit or create a ruleset for `main`, and turn on **Require a pull request before merging > Require conversation resolution before merging**.
+4. Optional: to block merging until someone resolves each finding, go to **Settings > Rules > Rulesets**, edit or create a ruleset for `main`, and under **Require a pull request before merging**, turn on **Require conversation resolution before merging**.
+
+## Fix drift after a pull request merges
+
+The `.github/workflows/drift-fix-pr.yml` workflow runs when a pull request merges into `main`. It checks the merged change again, so if the author already fixed the drift that the pre-merge check found, it does nothing.
+
+If drift is left, it opens a pull request into `main` from a `drift-fix/pr-<number>` branch:
+
+- The title is `DRIFT CHECK PR:` followed by the original pull request's title.
+
+- The description starts with `DRIFT CHECK PR`, links to the original pull request, and lists each finding and changed file.
+
+- The pull request has the `drift-check` label.
+
+If the workflow runs again for the same pull request, such as when you re-run it, it updates the same fix pull request instead of opening a second one.
+
+The workflow skips its own fix pull requests and pull requests opened by bots, so merging a fix pull request doesn't start another check.
+
+### Turn on fix pull requests
+
+The fix pull requests come from a GitHub App that you create, so they trigger your other checks and come from a bot account you can approve.
+
+1. Turn on the pre-merge check first, so the `ANTHROPIC_API_KEY` secret exists.
+
+2. In GitHub, go to **Settings > Developer settings > GitHub Apps > New GitHub App**.
+
+3. Enter a name and a homepage URL, and clear **Active** under **Webhook**.
+
+4. Under **Repository permissions**, set **Contents** and **Pull requests** to **Read and write**. Leave every other permission at **No access**.
+
+5. Create the app, copy its **Client ID** from the **General** page, and generate a private key. GitHub downloads the key as a `.pem` file.
+
+6. Install the app on your repository only.
+
+7. In your repository, go to **Settings > Secrets and variables > Actions**. On the **Secrets** tab, add a `DRIFT_APP_PRIVATE_KEY` repository secret with the full contents of the `.pem` file. Then delete the `.pem` file.
+
+8. On the **Variables** tab, add a `DRIFT_APP_CLIENT_ID` repository variable with the Client ID, and a `DRIFT_FIX_PR_ENABLED` repository variable with the value `true`.
+
+### Require a human review of fix pull requests
+
+To make sure a person reviews every fix pull request before it merges, set up your `main` ruleset like this:
+
+1. Go to **Settings > Rules > Rulesets**, and edit the ruleset for `main`.
+
+2. Under **Require a pull request before merging**, set **Required approvals** to `1`, and turn on **Dismiss stale pull request approvals when new commits are pushed**, **Require review from Code Owners**, and **Require approval of the most recent reviewable push**.
+
+3. Make sure a `.github/CODEOWNERS` file lists you as an owner of `content/`. The app isn't a code owner, so it can't approve its own pull request.
+
+4. If you're the only maintainer, add yourself under **Bypass list** with **For pull requests only**, so you can still merge your own pull requests. Don't add the app.
+
+5. In **Settings > General**, under **Pull Requests**, leave **Allow auto-merge** turned off.
 
 ## Configuration
 
@@ -65,8 +123,10 @@ To change the maximum amount of text the drift check sends to Claude, add a `DRI
 
 - It doesn't run on pull requests from forks, because GitHub doesn't give fork pull requests access to repository secrets.
 
-- It runs the drift check code from the `main` branch, and only reads the pull request's `content/` folder. It never runs code from the pull request.
+- The pre-merge check runs the drift check code from the `main` branch, and only reads the pull request's `content/` folder. It never runs code from the pull request.
 
-- Its only write to GitHub is the review comment, made with the workflow's `GITHUB_TOKEN`. GitHub creates that token for each run and revokes it when the run ends, so there's no long-lived write token to leak. The token can't push, approve, or merge.
+- The pre-merge check's only write to GitHub is the review comment, made with the workflow's `GITHUB_TOKEN`. GitHub creates that token for each run and revokes it when the run ends.
 
-- At worst, a bad finding is a misleading comment that you resolve.
+- The post-merge check calls Claude in a job that can only read the repository. A separate job, which never calls Claude, checks every suggested edit again and then pushes the fix branch and opens the pull request. It uses a GitHub App token that expires within an hour.
+
+- Neither check can approve or merge a pull request. At worst, a bad finding is a misleading comment that you resolve, or a fix pull request that you close.
