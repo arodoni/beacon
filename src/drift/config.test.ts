@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isWatchedPath } from "./config.ts";
+import { isEditablePath, isWatchedPath } from "./config.ts";
 
 test("isWatchedPath matches an .mdx file under the watched docs folder", () => {
   assert.equal(isWatchedPath("content/docs/configure.mdx"), true);
@@ -24,4 +24,9 @@ test("isWatchedPath rejects an .mdx file outside the docs folder", () => {
 
 test("isWatchedPath rejects unrelated app code", () => {
   assert.equal(isWatchedPath("src/lib/seo.ts"), false);
+});
+
+test("isEditablePath allows doc pages but not the nav config", () => {
+  assert.equal(isEditablePath("content/docs/guides/configure.mdx"), true);
+  assert.equal(isEditablePath("content/nav.config.ts"), false);
 });

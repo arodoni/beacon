@@ -55,3 +55,32 @@ test("rejects ambiguous, missing, disallowed, protected, and no-op edits", () =>
     ],
   );
 });
+
+test("rejects edits that add a script, iframe, or import", () => {
+  const { files, rejected } = apply([
+    { path: "content/docs/a.mdx", old_string: "for details.", new_string: "for details.\n\n<script>alert(1)</script>" },
+    { path: "content/docs/a.mdx", old_string: "See", new_string: '<iframe src="https://evil.example"></iframe> See' },
+    { path: "content/docs/a.mdx", old_string: "See [Setup]", new_string: 'import x from "fs"\n\nSee [Setup]' },
+  ]);
+  assert.equal(files.length, 0);
+  assert.deepEqual(
+    rejected.map((r) => r.reason),
+    [
+      "edit adds <script>, which isn't allowed",
+      "edit adds <iframe>, which isn't allowed",
+      "edit adds import/export, which isn't allowed",
+    ],
+  );
+});
+
+test("allows an edit that keeps markup the old text already had", () => {
+  const files = new Map([["content/docs/v.mdx", 'Watch <iframe src="https://video.example/a"></iframe> now.']]);
+  const { files: out, rejected } = applyEdits({
+    edits: [{ path: "content/docs/v.mdx", old_string: '<iframe src="https://video.example/a">', new_string: '<iframe src="https://video.example/b">' }],
+    currentFiles: files,
+    isAllowedPath,
+    protectedPaths: new Set(),
+  });
+  assert.equal(rejected.length, 0);
+  assert.equal(out[0].content, 'Watch <iframe src="https://video.example/b"></iframe> now.');
+});

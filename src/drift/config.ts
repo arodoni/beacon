@@ -9,6 +9,15 @@ export const WATCH_CONFIG: WatchConfig = {
   watchedNavConfigPath: "content/nav.config.ts",
 };
 
+/**
+ * Paths the drift check may edit: doc pages only. The nav config is watched,
+ * and drift in it is still reported, but it's TypeScript that runs at build
+ * time, so the drift check never edits it.
+ */
+export function isEditablePath(path: string, config: WatchConfig = WATCH_CONFIG): boolean {
+  return path.startsWith(`${config.watchedDocsFolder}/`) && path.endsWith(".mdx");
+}
+
 export function isWatchedPath(path: string, config: WatchConfig = WATCH_CONFIG): boolean {
   const docsPrefix = `${config.watchedDocsFolder}/`;
   return (path.startsWith(docsPrefix) && path.endsWith(".mdx")) || path === config.watchedNavConfigPath;

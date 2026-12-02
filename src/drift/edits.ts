@@ -11,6 +11,35 @@ export interface AppliedEdits {
   rejected: RejectedEdit[];
 }
 
+/**
+ * Markup that MDX renders straight into the built page and that can run code
+ * or load other sites. An edit may keep these where they already are, but may
+ * never add one. (React already neutralizes `javascript:` URLs and `on*`
+ * handlers, and next-mdx-remote strips `{...}` expressions and imports.)
+ */
+const UNSAFE_PATTERNS: { name: string; pattern: RegExp }[] = [
+  { name: "<script>", pattern: /<\s*script\b/gi },
+  { name: "<iframe>", pattern: /<\s*iframe\b/gi },
+  { name: "<object>", pattern: /<\s*object\b/gi },
+  { name: "<embed>", pattern: /<\s*embed\b/gi },
+  { name: "<style>", pattern: /<\s*style\b/gi },
+  { name: "<link>", pattern: /<\s*link\b/gi },
+  { name: "<meta>", pattern: /<\s*meta\b/gi },
+  { name: "<base>", pattern: /<\s*base\b/gi },
+  { name: "<form>", pattern: /<\s*form\b/gi },
+  { name: "import/export", pattern: /^\s*(?:import|export)\s/gm },
+];
+
+/** The first unsafe construct `new_string` adds beyond what `old_string` already had, if any. */
+export function addedUnsafeMarkup(edit: DocEdit): string | null {
+  for (const { name, pattern } of UNSAFE_PATTERNS) {
+    const before = edit.old_string.match(pattern)?.length ?? 0;
+    const after = edit.new_string.match(pattern)?.length ?? 0;
+    if (after > before) return name;
+  }
+  return null;
+}
+
 function countOccurrences(haystack: string, needle: string): number {
   let count = 0;
   let index = haystack.indexOf(needle);
@@ -24,8 +53,9 @@ function countOccurrences(haystack: string, needle: string): number {
 /**
  * Applies find-and-replace edits proposed by Claude, deterministically and in
  * order. Claude never writes a whole file: an edit is applied only when its
- * path is allowed, isn't protected, exists, and its `old_string` appears in the
- * file exactly once. Anything else is rejected with a reason, never guessed at.
+ * path is allowed, isn't protected, exists, its `old_string` appears in the
+ * file exactly once, and it adds no unsafe markup (see UNSAFE_PATTERNS).
+ * Anything else is rejected with a reason, never guessed at.
  */
 export function applyEdits(params: {
   edits: DocEdit[];
@@ -52,6 +82,11 @@ export function applyEdits(params: {
     }
     if (edit.old_string === "" || edit.old_string === edit.new_string) {
       rejected.push({ edit, reason: "edit is empty or makes no change" });
+      continue;
+    }
+    const unsafe = addedUnsafeMarkup(edit);
+    if (unsafe !== null) {
+      rejected.push({ edit, reason: `edit adds ${unsafe}, which isn't allowed` });
       continue;
     }
     const occurrences = countOccurrences(content, edit.old_string);

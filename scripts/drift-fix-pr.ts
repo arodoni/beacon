@@ -21,7 +21,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Octokit } from "@octokit/rest";
-import { WATCH_CONFIG, isWatchedPath } from "../src/drift/config.ts";
+import { WATCH_CONFIG, isEditablePath } from "../src/drift/config.ts";
 import { loadDocsFromDisk, readIfExists } from "../src/drift/disk.ts";
 import { formatUsage, maxInputCharsFromEnv, runDriftCheck } from "../src/drift/drift.ts";
 import { applyEdits } from "../src/drift/edits.ts";
@@ -74,12 +74,11 @@ async function changedPaths(octokit: Octokit, owner: string, repo: string, prNum
   return files.map((file) => ({ path: file.filename, patch: file.patch }));
 }
 
-function currentFiles(contentDir: string): { docs: Map<string, string>; nav: string | null; all: Map<string, string> } {
-  const docs = loadDocsFromDisk(contentDir, config);
-  const nav = readIfExists(path.join(contentDir, config.watchedNavConfigPath));
-  const all = new Map(docs);
-  if (nav !== null) all.set(config.watchedNavConfigPath, nav);
-  return { docs, nav, all };
+function currentFiles(contentDir: string): { docs: Map<string, string>; nav: string | null } {
+  return {
+    docs: loadDocsFromDisk(contentDir, config),
+    nav: readIfExists(path.join(contentDir, config.watchedNavConfigPath)),
+  };
 }
 
 async function analyze(): Promise<void> {
@@ -127,7 +126,7 @@ async function analyze(): Promise<void> {
   for (const { edit, reason } of outcome.rejected) {
     console.log(`[drift-fix] Dropped edit to ${edit.path}: ${reason}`);
   }
-  if (outcome.files.length === 0 && outcome.navConfigContent === null) {
+  if (outcome.files.length === 0) {
     writeSummary(`Doc drift found, but no suggested edit applied cleanly, so no fix PR was opened.\n\n${outcome.summary}`);
     return;
   }
@@ -152,14 +151,15 @@ async function open(): Promise<void> {
   const contentDir = requireEnv("CONTENT_DIR");
 
   // Re-validate in this job: never trust the artifact's edits blindly. Only
-  // watched paths the source PR didn't change, with an exact single match.
+  // doc pages the source PR didn't change, with an exact single match and no
+  // added unsafe markup. Never the nav config.
   const protectedPaths = new Set(
     (await changedPaths(octokit, owner, repo, artifact.sourcePr.number)).map((file) => file.path),
   );
   const { files, rejected } = applyEdits({
     edits: artifact.edits,
-    currentFiles: currentFiles(contentDir).all,
-    isAllowedPath: (p) => isWatchedPath(p, config),
+    currentFiles: currentFiles(contentDir).docs,
+    isAllowedPath: (p) => isEditablePath(p, config),
     protectedPaths,
   });
   for (const { edit, reason } of rejected) {

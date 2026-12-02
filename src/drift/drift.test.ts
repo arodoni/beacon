@@ -83,7 +83,29 @@ test("returns drift with applied edits for a nested page and drops edits to chan
   assert.equal(outcome.status, "drift");
   if (outcome.status !== "drift") return;
   assert.deepEqual(outcome.files, [{ path: "content/docs/guide/next.mdx", content: "See [Setup](/install#set-up)." }]);
-  assert.equal(outcome.navConfigContent, null);
   assert.equal(outcome.rejected.length, 1);
   assert.equal(outcome.edits.length, 1);
+});
+
+test("reports nav config drift but never edits the nav config", async () => {
+  const outcome = await runDriftCheck(
+    input({}, {
+      needs_update: true,
+      summary: "- nav still points at the old anchor",
+      findings: [
+        {
+          changed_path: "content/docs/install.mdx",
+          changed_line: 1,
+          stale_path: "content/nav.config.ts",
+          explanation: "The nav links to the old anchor.",
+        },
+      ],
+      edits: [{ path: "content/nav.config.ts", old_string: "export const nav = [];", new_string: "export const nav = [1];" }],
+    }),
+  );
+  assert.equal(outcome.status, "drift");
+  if (outcome.status !== "drift") return;
+  assert.equal(outcome.findings.length, 1);
+  assert.deepEqual(outcome.files, []);
+  assert.equal(outcome.rejected[0].reason, "path is outside the allowed docs paths");
 });
