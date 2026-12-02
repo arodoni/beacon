@@ -15,10 +15,11 @@
  * To try it locally without posting, set DRIFT_CHECK_DRY_RUN=true. It then
  * prints the review it would post.
  */
-import { readFileSync, readdirSync, appendFileSync, existsSync } from "node:fs";
+import { readFileSync, appendFileSync } from "node:fs";
 import path from "node:path";
 import { Octokit } from "@octokit/rest";
-import { WATCH_CONFIG, isWatchedPath, type WatchConfig } from "../src/drift/config.ts";
+import { WATCH_CONFIG, isWatchedPath } from "../src/drift/config.ts";
+import { loadDocsFromDisk, readIfExists } from "../src/drift/disk.ts";
 import { commentableLines, firstAddedLine } from "../src/drift/diff.ts";
 import { formatUsage, maxInputCharsFromEnv, runDriftCheck, type ChangedFileInput } from "../src/drift/drift.ts";
 import type { DocEdit, DriftFinding } from "../src/drift/types.ts";
@@ -34,23 +35,6 @@ function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not set`);
   return value;
-}
-
-function readIfExists(file: string): string | null {
-  return existsSync(file) ? readFileSync(file, "utf-8") : null;
-}
-
-function loadDocsFromDisk(root: string, config: WatchConfig): Map<string, string> {
-  const docs = new Map<string, string>();
-  const folder = path.join(root, config.watchedDocsFolder);
-  if (!existsSync(folder)) return docs;
-  for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith(".mdx")) continue;
-    const absolute = path.join(entry.parentPath, entry.name);
-    const repoPath = path.relative(root, absolute).split(path.sep).join("/");
-    docs.set(repoPath, readFileSync(absolute, "utf-8"));
-  }
-  return docs;
 }
 
 function fence(text: string): string {

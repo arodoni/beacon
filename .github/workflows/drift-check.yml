@@ -21,11 +21,13 @@ concurrency:
 
 jobs:
   drift-check:
-    # Skip drafts, and skip fork PRs, which don't get secrets.
+    # Skip drafts, fork PRs (which don't get secrets), and the drift fix PRs
+    # that drift-fix-pr.yml opens.
     if: >-
       vars.DRIFT_CHECK_ENABLED == 'true' &&
       github.event.pull_request.draft == false &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.event.pull_request.head.ref, 'drift-fix/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
