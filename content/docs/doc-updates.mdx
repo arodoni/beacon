@@ -30,7 +30,7 @@ It never approves or merges a pull request. A person reviews and merges every fi
 - A `nav.config.ts` restructure that a page's own content no longer reflects
 
 <Callout type="note">
-  The drift check only suggests edits to pages that the pull request didn't already change.
+  The drift check only suggests edits to pages that the pull request didn't already change. It reports drift in `content/nav.config.ts` but never edits it, because that file is code that runs when your site builds.
 </Callout>
 
 ## How it works
@@ -43,7 +43,7 @@ Both checks work the same way:
 
 3. They ask Claude whether any other page is now stale. Claude proposes small find-and-replace edits, not whole files.
 
-4. They keep an edit only if the edit's original text appears exactly once in the target page, and drop any edit to a file outside the watched paths or to a file the pull request already changed.
+4. They keep an edit only if the edit's original text appears exactly once in the target page. They drop any edit that targets a file other than a documentation page or a file the pull request already changed. They also drop any edit that adds a `<script>`, `<iframe>`, or similar tag, or an `import` or `export` statement.
 
 Each workflow's run summary shows the result, and its log shows the number of tokens the Claude call used.
 
@@ -123,7 +123,7 @@ To change the maximum amount of text the drift check sends to Claude, add a `DRI
 
 - It doesn't run on pull requests from forks, because GitHub doesn't give fork pull requests access to repository secrets.
 
-- The pre-merge check runs the drift check code from the `main` branch, and only reads the pull request's `content/` folder. It never runs code from the pull request.
+- The pre-merge check runs the drift check script from the `main` branch, and only reads the pull request's `content/` folder. GitHub runs the workflow file itself from the pull request's branch, though, so anyone who can push a branch to your repository can change what the workflow does, including reading its secrets. Pull requests from forks can't, because they don't get secrets.
 
 - The pre-merge check's only write to GitHub is the review comment, made with the workflow's `GITHUB_TOKEN`. GitHub creates that token for each run and revokes it when the run ends.
 

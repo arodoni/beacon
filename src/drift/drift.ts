@@ -1,4 +1,4 @@
-import { isWatchedPath, type WatchConfig } from "./config.js";
+import { isEditablePath, isWatchedPath, type WatchConfig } from "./config.js";
 import { isTrivialPatch } from "./diff.js";
 import { applyEdits, type RejectedEdit } from "./edits.js";
 import { buildSystemPrompt, buildUserContent, type DriftMode } from "./prompt.js";
@@ -43,9 +43,8 @@ export type DriftOutcome =
       status: "drift";
       summary: string;
       findings: DriftFinding[];
-      /** Fixed full contents of stale doc pages (never the nav config). */
+      /** Fixed full contents of stale doc pages. Never the nav config, which is reported but not edited. */
       files: ProposedFile[];
-      navConfigContent: string | null;
       edits: DocEdit[];
       rejected: RejectedEdit[];
       usage: TokenUsage;
@@ -100,24 +99,18 @@ export async function runDriftCheck(input: DriftInput): Promise<DriftOutcome> {
     return { status: "clean", summary: result.summary, usage };
   }
 
-  const currentFiles = new Map(input.docs);
-  if (input.navConfigContent !== null) currentFiles.set(config.watchedNavConfigPath, input.navConfigContent);
-
   const { files, rejected } = applyEdits({
     edits: result.edits,
-    currentFiles,
-    isAllowedPath: (path) => isWatchedPath(path, config),
+    currentFiles: input.docs,
+    isAllowedPath: (path) => isEditablePath(path, config),
     protectedPaths: triggeringPaths,
   });
-
-  const navFile = files.find((file) => file.path === config.watchedNavConfigPath);
 
   return {
     status: "drift",
     summary: result.summary,
     findings: result.findings,
-    files: files.filter((file) => file.path !== config.watchedNavConfigPath),
-    navConfigContent: navFile?.content ?? null,
+    files,
     edits: result.edits.filter((edit) => !rejected.some((r) => r.edit === edit)),
     rejected,
     usage,

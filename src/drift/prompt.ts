@@ -44,8 +44,11 @@ Rules:
   URL, OG tags, and the search index).
 - Keep the existing heading structure (one H1 per page, real H2/H3 hierarchy) unless the change
   specifically requires restructuring it.
-- When editing content/nav.config.ts, preserve the existing NavItem { title, href } /
-  NavGroup { title, items } shape exactly.
+- Never propose edits to ${config.watchedNavConfigPath}. If it's stale, report a finding with
+  that path as stale_path and no edit, so a person fixes it.
+- Edits must be plain Markdown and the page's existing MDX components. Never add <script>,
+  <iframe>, <object>, <embed>, <style>, <link>, <meta>, <base>, or <form> tags, or import or
+  export statements. Edits that add them are dropped.
 - Write the summary as a bulleted list, not a paragraph: one "- " Markdown bullet per distinct
   finding or reasoning step, each on its own line. This applies whether needs_update is true or
   false.
