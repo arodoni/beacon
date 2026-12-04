@@ -47,6 +47,16 @@ Both checks work the same way:
 
 Each workflow's run summary shows the result, and its log shows the number of tokens the Claude call used.
 
+## Before you begin
+
+To set up the drift check, you need the following:
+
+- Admin access to the GitHub repository, so you can add secrets and variables and edit rulesets.
+
+- An Anthropic API key, which you create in the [Claude Console](https://console.anthropic.com). Every check that calls Claude is billed to this key.
+
+- For fix pull requests, permission to create a GitHub App on the account or organization that owns the repository.
+
 ## Check a pull request before it merges
 
 The `.github/workflows/drift-check.yml` workflow runs once per pull request, when the pull request is opened, reopened, or marked ready for review. It skips draft pull requests, so you can push changes to a draft without paying for a check on every push.
@@ -59,11 +69,15 @@ To turn on the pre-merge check:
 
 1. In your GitHub repository, go to **Settings > Secrets and variables > Actions**.
 
-2. On the **Secrets** tab, add an `ANTHROPIC_API_KEY` repository secret.
+2. On the **Secrets** tab, add an `ANTHROPIC_API_KEY` repository secret with your Anthropic API key.
 
 3. On the **Variables** tab, add a `DRIFT_CHECK_ENABLED` repository variable with the value `true`.
 
 4. Optional: to block merging until someone resolves each finding, go to **Settings > Rules > Rulesets**, edit or create a ruleset for `main`, and under **Require a pull request before merging**, turn on **Require conversation resolution before merging**.
+
+<Callout type="tip">
+  To cap what the drift check can cost, set a monthly spend limit for your organization in the Claude Console.
+</Callout>
 
 ## Fix drift after a pull request merges
 
@@ -118,6 +132,14 @@ To make sure a person reviews every fix pull request before it merges, set up yo
 ## Configuration
 
 To change the maximum amount of text the drift check sends to Claude, add a `DRIFT_MAX_INPUT_CHARS` repository variable. The default is `400000` characters, about 100,000 tokens. If the changed files and the other documentation pages don't fit, the drift check skips the pull request and says why in the run summary, instead of checking only some of the pages.
+
+## Maintain the drift check
+
+- Rotate the GitHub App's private key regularly, such as once a year. On the app's **General** page, generate a new key, replace the `DRIFT_APP_PRIVATE_KEY` secret with it, and then delete the old key.
+
+- If you replace your Anthropic API key, update the `ANTHROPIC_API_KEY` secret too.
+
+- Fix branches stay in the repository after their pull requests merge. To delete them automatically, go to **Settings > General**, and under **Pull Requests**, turn on **Automatically delete head branches**.
 
 ## What it can and can't do
 
