@@ -179,9 +179,9 @@ export function buildSearchEntries(): SearchEntry[] {
 
   entries.push({
     title: "Editor",
-    description: "Write Markdown and see it rendered live.",
+    description: "Open an existing documentation page, edit it with a live preview, and create a pull request with your changes.",
     href: "/dashboard/editor",
-    excerpt: "Interactive Markdown editor with instant preview.",
+    excerpt: "Open a page from GitHub, edit it with a live preview, and create a pull request with your changes.",
   });
 
   return entries;

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { MarkdownWorkspace } from "../../../../components/MarkdownWorkspace";
 
 export const metadata: Metadata = {
   title: "Editor",
-  description: "Write Markdown and see it rendered live.",
+  description: "Open an existing documentation page, edit it with a live preview, and create a pull request with your changes.",
 };
 
 export default function EditorPage() {
@@ -13,8 +14,27 @@ export default function EditorPage() {
         Editor
       </h1>
       <p className="mt-2 text-slate-600 dark:text-slate-300">
-        Write Markdown in the editor and see the rendered preview update
-        instantly. Nothing here is saved, it&apos;s just a sandbox.
+        Choose an existing documentation page, edit it with a live preview,
+        and create a pull request with your changes. You can&apos;t create new
+        pages here. See{" "}
+        <Link
+          href="/editor"
+          className="text-blue-700 underline dark:text-blue-300"
+        >
+          Edit Pages in the Editor
+        </Link>
+        .
+      </p>
+      <p className="mt-2 text-slate-600 dark:text-slate-300">
+        To create a pull request, you need a fine-grained GitHub personal
+        access token. To get one, see{" "}
+        <Link
+          href="/editor#before-you-begin"
+          className="text-blue-700 underline dark:text-blue-300"
+        >
+          Before you begin
+        </Link>
+        .
       </p>
       <div className="mt-6">
         <MarkdownWorkspace />
