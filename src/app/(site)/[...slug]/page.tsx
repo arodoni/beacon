@@ -51,5 +51,6 @@ export default async function DocPage({
   const operation = findOperation(slug);
   if (operation) return <ApiOperationPage operation={operation} />;
 
-  return <DocArticle content={findDoc(slug).content} />;
+  const doc = findDoc(slug);
+  return <DocArticle content={doc.content} editFile={`${doc.slug}.mdx`} />;
 }

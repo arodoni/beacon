@@ -9,5 +9,5 @@ export function generateMetadata(): Metadata {
 
 export default async function Home() {
   const doc = getIntroductionDoc();
-  return <DocArticle content={doc.content} />;
+  return <DocArticle content={doc.content} editFile={`${doc.slug}.mdx`} />;
 }

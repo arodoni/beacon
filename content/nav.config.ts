@@ -33,6 +33,7 @@ export const nav: NavGroup[] = [
           { title: "Generate API Reference", href: "/openapi" },
         ],
       },
+      { title: "Use the Editor", href: "/editor" },
       { title: "Deploy Site", href: "/deploy" },
       { title: "Check for Drift", href: "/doc-updates" },
       { title: "Troubleshoot", href: "/troubleshoot" },

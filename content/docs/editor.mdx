@@ -1,0 +1,124 @@
+---
+title: Edit Pages in the Editor
+description: How to open a {{productName}} documentation page from GitHub in the browser-based Editor, preview your edits, and create a pull request with a fine-grained personal access token.
+---
+
+# Edit Pages in the Editor
+
+The Editor at `/dashboard/editor` lets you open an existing documentation page from your GitHub repository, edit it with a live preview, and create a pull request with your changes, all from the browser.
+
+To open the page you're reading in the Editor, click **Edit This Page** at the top of the page.
+
+## What the Editor doesn't do
+
+The Editor covers one task: changing an existing page and proposing the change as a pull request. It doesn't support the following:
+
+- **New pages:** It can't create a page, and it has no blank document to write in. You can only open and edit a page that already exists. To add a page, create the `.mdx` file in your repository and add a navigation entry, as described in [Write Documentation Pages](/create-content).
+
+- **Navigation and other files:** It opens and writes only `.mdx` files directly in `content/docs/`. It can't change `content/nav.config.ts`, `content/variables.json`, media files, or pages in subfolders.
+
+- **Forks:** It doesn't fork the repository, and it turns off editing on a site built from a fork. You need write access to the original repository.
+
+- **Sign in with GitHub:** It doesn't have a GitHub sign-in button. You paste a fine-grained personal access token instead, because the site is static and has no server to complete a GitHub sign-in.
+
+- **Saving drafts:** It doesn't save your work between visits. Edits that you don't send in a pull request are lost when you leave the page.
+
+- **Updating a pull request:** Each **Create PR** opens a new pull request. To change an open pull request, edit its branch on GitHub.
+
+- **Exact rendering:** The preview converts components such as `Callout` and `Steps` to plain Markdown, so it can look different from the published page. Check the published page after the pull request merges.
+
+## Before you begin
+
+The Editor needs to know which repository to use, and you need a token that can write to it.
+
+### Check the repository
+
+The Editor works with `<my-repository>`, the GitHub repository you push your documentation to. There's nothing to configure. {{productName}} finds the repository when it builds the site:
+
+- **Vercel, Netlify, and GitHub Pages:** It uses the repository that the site is built from.
+
+- **Local builds:** It uses the `origin` remote of your local Git repository.
+
+If the site hasn't been pushed to a GitHub repository yet, the Editor shows a message instead of the page list, and pages don't show **Edit This Page**. Push the site and rebuild.
+
+If the repository is a fork, the Editor shows a message and doesn't open pages.
+
+### Create a personal access token
+
+Create a fine-grained personal access token that can only change your documentation repository:
+
+<Steps>
+  <Step title="Open the token settings">
+    On GitHub, go to **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens**, and click **Generate new token**.
+  </Step>
+
+  <Step title="Limit the token to your repository">
+    Set a short expiration. Under **Repository access**, select **Only select repositories** and choose your documentation repository.
+  </Step>
+
+  <Step title="Grant the permissions">
+    Under **Repository permissions**, set **Contents** and **Pull requests** to **Read and write**, and click **Generate token**.
+  </Step>
+</Steps>
+
+<Callout type="important">
+  Treat the token like a password. The Editor keeps it in your browser's session storage, so it's cleared when you close the tab, and it only sends it to `api.github.com`. Click **Sign Out** to clear it sooner.
+</Callout>
+
+## Edit a page
+
+To open a page, edit it, and propose your changes:
+
+<Steps>
+  <Step title="Open a page">
+    On the page you want to change, click **Edit This Page**. Or open the Editor and choose a page from the list. The list follows the site navigation, with each page's file name beside its title, and pages that aren't in the navigation appear under **Other Pages**.
+
+    The Editor loads the latest version of the page from the repository's default branch, including its frontmatter.
+  </Step>
+
+  <Step title="Sign in">
+    Paste your token and click **Sign In**. The Editor shows the GitHub account the token belongs to. If your repository is private, sign in first, because the page list loads only with a token.
+  </Step>
+
+  <Step title="Edit the page">
+    Make your changes in the editor pane. The preview hides the frontmatter, fills in variables such as `productName`, and shows components as plain Markdown.
+  </Step>
+
+  <Step title="Create the pull request">
+    Enter a title and an optional description, and click **Create PR**. When it's done, the Editor shows a link to the new pull request.
+  </Step>
+</Steps>
+
+To switch to a different page, click **Open Doc** and choose it from the list. If you have unsaved changes, the Editor asks before it discards them.
+
+## How the pull request is made
+
+When you click **Create PR**, the Editor makes the following calls to the GitHub API with your token:
+
+1. It creates a branch named `editor/<page>-<timestamp>` from the default branch.
+
+2. It commits your version of the page to that branch, with the pull request title as the commit message.
+
+3. It opens a pull request from that branch into the default branch, ready for review.
+
+The commit includes the version of the page that you opened. If someone changed the page on the default branch after you opened it, the commit fails, the Editor deletes the new branch, and nothing is overwritten. Copy your edits, open the page again, and reapply them.
+
+## After the pull request opens
+
+The pull request goes through the same review as any other change:
+
+- **Drift check:** If the [drift check](/doc-updates) is turned on, it runs as soon as the pull request opens and posts review comments for any other pages your change makes out of date.
+
+- **Grammar and style:** Edits from the browser don't run the local documentation review. A reviewer needs to check grammar and style in the pull request.
+
+- **Merge:** A person reviews and merges the pull request. After it merges, your hosting provider rebuilds the site with the change.
+
+## Troubleshoot the Editor
+
+- **GitHub rejected the token:** The token expired or was revoked. Click **Sign Out** and sign in with a new token.
+
+- **The token can't access the repository:** The token doesn't have access to the repository, or **Contents** or **Pull requests** isn't set to **Read and write**. Edit the token on GitHub, or create a new one.
+
+- **The file changed after you opened it:** Someone else changed the page. Copy your edits, open the page again, and reapply them.
+
+- **The Editor doesn't show the page list:** The site wasn't pushed to a GitHub repository when it was built, or the repository is a fork. If the repository is private, sign in to load the list. See [Check the repository](#check-the-repository).
