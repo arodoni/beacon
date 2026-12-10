@@ -1,13 +1,24 @@
 ---
 name: docs-review
 description: Grammar and style review for Beacon docs content. Use this before committing any change to .mdx files in content/ or content/docs/, and whenever asked to proofread, copyedit, or check grammar in the docs. A PreToolUse hook blocks `git commit` until this review has run on the current .mdx changes, so run it proactively when you're about to commit docs.
+# Run as a separate reviewer, not as the agent that wrote the docs, so it
+# judges the text on the page instead of what the author meant. The fork
+# reads and reports only: it can't edit files or ask the user.
+context: fork
+agent: general-purpose
+background: false
+disallowed-tools: Edit Write NotebookEdit AskUserQuestion
 ---
 
 # Docs review
 
-Check changed `.mdx` files under `content/` for grammar, spelling, and style
-problems before they're committed. Report findings and wait for the user's
-approval before editing anything.
+You're an independent reviewer. You didn't write these changes, and you
+don't have the conversation that produced them: judge only what's in the
+files. Check changed `.mdx` files under `content/` for grammar, spelling, and
+style problems before they're committed. Report findings only. Don't edit
+any file, and don't run `--mark`.
+
+Files named by the caller, if any: $ARGUMENTS
 
 ## 1. Find the files to review
 
@@ -16,8 +27,8 @@ approval before editing anything.
 ```
 
 This lists every `.mdx` file under `content/` that differs from `HEAD`
-(staged, unstaged, or untracked). If the user names specific files, review
-those instead. If the list is empty, say so and stop.
+(staged, unstaged, or untracked). If the caller named specific files above,
+review those instead. If the list is empty, say so and stop.
 
 For each file, review the changed lines (`git diff HEAD -- <file>`, or the
 whole file if it's untracked), reading enough surrounding context to judge
@@ -77,16 +88,15 @@ content/docs/quickstart.mdx
 If you're unsure whether something is an error, say so rather than stating
 it as one. If there are no findings, say the files look clean.
 
-## 4. Apply and mark
+## 4. Hand back
 
-- Ask the user which fixes to apply. Don't edit until they approve.
+Your report goes back to the main conversation, which applies fixes and
+marks the review. End the report with this note, word for word, so it
+reaches the agent that applies the fixes:
 
-- After the approved fixes are in (or if there was nothing to fix), record the
-  review so the commit hook lets the commit through:
-
-  ```bash
-  .claude/hooks/docs-review-gate.sh --mark
-  ```
-
-- The mark is a fingerprint of the current `.mdx` changes. Any further edit to
-  those files invalidates it, so run `--mark` last, right before committing.
+> Next steps for the main conversation: ask the user which of these fixes to
+> apply, and don't edit until they approve. After the approved fixes are in
+> (or if there was nothing to fix), run
+> `.claude/hooks/docs-review-gate.sh --mark` as its own command, right
+> before committing. The mark is a fingerprint of the current `.mdx`
+> changes, so any later edit to those files invalidates it.

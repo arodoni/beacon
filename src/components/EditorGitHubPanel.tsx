@@ -61,12 +61,74 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
     number: number;
   } | null>(null);
   const [isFork, setIsFork] = useState(false);
+  // The editor text that the last Create PR sent, so edits already in a pull
+  // request don't count as unsaved.
+  const [sentContent, setSentContent] = useState<string | null>(null);
 
   const client = useMemo(() => new GitHubClient(repo, token), [repo, token]);
   const fullRepo = `${repo.owner}/${repo.repo}`;
   const dirty = openedDoc !== null && content !== openedDoc.content;
+  const unsaved = dirty && content !== sentContent;
   const tree = useMemo(() => (docs ? buildDocTree(nav, docs) : null), [docs]);
   const showTree = !openedDoc || treeOpen;
+
+  // Ask before leaving throws away unsaved edits, the same way switching
+  // pages asks first (see confirmDiscard). A reload or tab close gets the
+  // browser's own prompt. A click on an in-app link, such as the header or
+  // sidebar, navigates client-side without beforeunload, so a capture-phase
+  // click listener asks first and stops Next.js from navigating if the user
+  // cancels.
+  useEffect(() => {
+    if (!unsaved) return;
+    // Set for a moment after the user confirms leaving through a link, so a
+    // link that does a full page load doesn't ask again through
+    // beforeunload. It clears itself, so if the navigation stalls and the
+    // user stays, a later reload or tab close still asks.
+    let leaveConfirmed = false;
+    let confirmTimer: number | undefined;
+    function warn(event: BeforeUnloadEvent) {
+      if (leaveConfirmed) return;
+      event.preventDefault();
+      // Older browsers only show the prompt when returnValue is set.
+      event.returnValue = "";
+    }
+    function guardLink(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element | null)?.closest?.("a[href]");
+      if (!(link instanceof HTMLAnchorElement)) return;
+      if (link.target && link.target !== "_self") return;
+      if (link.hasAttribute("download") || link.origin !== window.location.origin) return;
+      // A link to the Editor itself (trailing slashes ignored) would only
+      // change the URL, such as dropping ?page= or naming another page, while
+      // the same page stays open. Keep the Editor and its URL as they are.
+      // An #anchor on the current URL still scrolls.
+      const trim = (path: string) => path.replace(/\/+$/, "");
+      if (trim(link.pathname) === trim(window.location.pathname)) {
+        if (link.search === window.location.search && link.hash) return;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (window.confirm("Discard your unsaved edits to this page?")) {
+        leaveConfirmed = true;
+        window.clearTimeout(confirmTimer);
+        confirmTimer = window.setTimeout(() => {
+          leaveConfirmed = false;
+        }, 1000);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", guardLink, true);
+    return () => {
+      window.clearTimeout(confirmTimer);
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", guardLink, true);
+    };
+  }, [unsaved]);
 
   // Restore a token from this tab's session.
   useEffect(() => {
@@ -153,10 +215,12 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
     setToken(null);
     setLogin(null);
     setCreatedPr(null);
+    // Without the PR link, edits shouldn't look sent: show them as unsaved.
+    setSentContent(null);
   }
 
   function confirmDiscard(): boolean {
-    return !dirty || window.confirm("Discard your unsaved edits to this page?");
+    return !unsaved || window.confirm("Discard your unsaved edits to this page?");
   }
 
   async function openByName(name: string) {
@@ -174,6 +238,7 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
     setTitle(`Update ${name}`);
     setDescription("");
     setCreatedPr(null);
+    setSentContent(null);
     setTreeOpen(false);
     // Keep the page in the URL, so a reload or a shared link reopens it.
     const url = new URL(window.location.href);
@@ -184,10 +249,14 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
   async function createPr(event: React.FormEvent) {
     event.preventDefault();
     if (!openedDoc) return;
+    const sent = content;
     const pr = await run("pr", () =>
-      client.createPullRequest({ doc: openedDoc, content, title, description }),
+      client.createPullRequest({ doc: openedDoc, content: sent, title, description }),
     );
-    if (pr) setCreatedPr(pr);
+    if (pr) {
+      setCreatedPr(pr);
+      setSentContent(sent);
+    }
   }
 
   return (
@@ -256,9 +325,14 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
                 className="text-sm text-slate-600 dark:text-slate-300"
               >
                 Editing <code>{openedDoc.path}</code>
-                {dirty && (
+                {unsaved && (
                   <span className="ml-2 font-semibold text-amber-700 dark:text-amber-300">
                     Unsaved changes
+                  </span>
+                )}
+                {dirty && !unsaved && createdPr && (
+                  <span className="ml-2 font-semibold text-emerald-700 dark:text-emerald-300">
+                    Sent in PR #{createdPr.number}
                   </span>
                 )}
               </span>

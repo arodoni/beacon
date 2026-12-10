@@ -36,11 +36,23 @@
 
 A PreToolUse hook blocks `git commit` until the current `.mdx` changes under `content/` have been reviewed and marked:
 
-- Run the `docs-review` skill first. To see which files need a review, run `.claude/hooks/docs-review-gate.sh --list`.
+- Run the `docs-review` skill first. It runs as a separate forked agent that only reads and reports, so it judges the text instead of what its author meant. Show its findings to the user, and apply only the fixes they accept. To see which files need a review, run `.claude/hooks/docs-review-gate.sh --list`.
 
 - After the approved fixes are in, mark the review with `.claude/hooks/docs-review-gate.sh --mark`. This saves a fingerprint of the current `.mdx` changes, and any later edit to those files invalidates it, so mark last, right before committing.
 
 - Run `--mark` and `git commit` as two separate commands. The hook checks before a command runs, so `--mark && git commit` in one line still gets blocked.
+
+## Committing code changes
+
+A second PreToolUse hook blocks `git commit` until the current code changes have been through `/code-review` and been marked. Code is every changed file except docs pages (`content/**/*.mdx`) and media. Other Markdown, such as this file, `README.md`, and skills, counts as code. A commit with both code and docs pages needs both reviews.
+
+- Run the `code-review` skill at `medium` effort. Use `high` for changes to `src/lib/github-editor.ts`, `src/drift/`, or `.github/workflows/`, which handle tokens and repository writes. Don't use `max` or `ultra` unless the user asks. To see which files need a review, run `.claude/hooks/code-review-gate.sh --list`.
+
+- Show the findings to the user and apply only the fixes they accept.
+
+- After the approved fixes are in, mark the review with `.claude/hooks/code-review-gate.sh --mark`, as its own command right before `git commit`. Like the docs mark, any later edit to the code invalidates it, including adding or renaming a file.
+
+- The hook only ever blocks a commit. If it can't check one, such as when `jq` is missing, it blocks the commit, but other commands still run. It doesn't recognize Git aliases for `commit`, such as `git ci`, so use `git commit`. A command that only mentions `git commit` in its text, such as an edit script, can also be blocked. Run such text from a file instead.
 
 ## Git / PR workflow
 

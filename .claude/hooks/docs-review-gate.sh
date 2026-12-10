@@ -24,16 +24,22 @@ changed_files() {
   } | sort -u
 }
 
+# --binary puts the content of changed binary files in the diff. Returns
+# non-zero if git fails, instead of hashing partial output.
 fingerprint() {
-  {
-    git diff HEAD -- "$pathspec"
-    git ls-files --others --exclude-standard -z -- "$pathspec" | xargs -0 cat 2>/dev/null || true
-  } | shasum -a 256 | cut -d' ' -f1
+  local diff untracked
+  diff=$(git diff --binary HEAD -- "$pathspec") || return 1
+  untracked=$(git ls-files --others --exclude-standard -z -- "$pathspec" | { xargs -0 cat -- 2>/dev/null || true; } | shasum -a 256) || return 1
+  printf '%s\n%s\n' "$diff" "$untracked" | shasum -a 256 | cut -d' ' -f1
 }
 
 case "${1:-}" in
   --mark)
-    fingerprint >"$marker"
+    if ! fp=$(fingerprint); then
+      echo "docs-review-gate.sh: git couldn't read the changes, so nothing was marked." >&2
+      exit 1
+    fi
+    echo "$fp" >"$marker"
     echo "Marked current content/ .mdx changes as reviewed."
     exit 0
     ;;
@@ -51,7 +57,11 @@ fi
 files=$(changed_files)
 [ -z "$files" ] && exit 0
 
-if [ -f "$marker" ] && [ "$(cat "$marker")" = "$(fingerprint)" ]; then
+if ! fp=$(fingerprint); then
+  echo "docs-review-gate.sh: git couldn't read the changes, so the commit is blocked." >&2
+  exit 2
+fi
+if [ -f "$marker" ] && [ "$(cat "$marker")" = "$fp" ]; then
   exit 0
 fi
 
