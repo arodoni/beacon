@@ -213,8 +213,10 @@ test.describe("Editor", () => {
     const editor = page.getByLabel("Markdown editor");
     await editor.fill(`${quickstart}\nAn unsaved line.\n`);
 
-    // A link to the Editor itself, such as the sidebar's, doesn't ask.
+    // A link to the Editor itself, such as the sidebar's, doesn't ask, and
+    // leaves the URL on the open page.
     await page.getByRole("link", { name: "Editor", exact: true }).first().click();
+    await expect(page).toHaveURL(/[?&]page=quickstart\.mdx/);
     await expect(editor).toHaveValue(/An unsaved line\./);
     expect(dialogs).toEqual([]);
 

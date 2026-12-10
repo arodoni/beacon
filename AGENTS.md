@@ -36,7 +36,7 @@
 
 A PreToolUse hook blocks `git commit` until the current `.mdx` changes under `content/` have been reviewed and marked:
 
-- Run the `docs-review` skill first. To see which files need a review, run `.claude/hooks/docs-review-gate.sh --list`.
+- Run the `docs-review` skill first. It runs as a separate forked agent that only reads and reports, so it judges the text instead of what its author meant. Show its findings to the user, and apply only the fixes they accept. To see which files need a review, run `.claude/hooks/docs-review-gate.sh --list`.
 
 - After the approved fixes are in, mark the review with `.claude/hooks/docs-review-gate.sh --mark`. This saves a fingerprint of the current `.mdx` changes, and any later edit to those files invalidates it, so mark last, right before committing.
 

@@ -13,8 +13,14 @@ Start the dev server on its own port, so it doesn't clash with a server the user
 
 ```bash
 npm run dev -- -p 3100 > <scratchpad>/dev.log 2>&1 &
-until curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/ | grep -q 200; do sleep 2; done
+for i in $(seq 60); do
+  curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/ | grep -q 200 && break
+  sleep 2
+done
+curl -s -o /dev/null http://localhost:3100/ || { echo "Dev server didn't start:"; tail -30 <scratchpad>/dev.log; }
 ```
+
+If it doesn't come up within two minutes, read `dev.log`: the usual causes are port 3100 already in use or a failing `predev` step.
 
 `predev` syncs media and the Markdown mirror first, so the first start takes a few seconds. When you're done, stop only that server: `lsof -ti:3100 -sTCP:LISTEN | xargs kill`.
 

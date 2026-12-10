@@ -21,17 +21,18 @@
 set -uo pipefail
 
 fail() {
-  echo "code-review-gate.sh: $1, so the commit is blocked." >&2
+  echo "code-review-gate.sh: $1." >&2
   exit 2
 }
 
 # Called only once the command is known to be a commit (or for --mark/--list).
 setup() {
   for tool in git jq shasum; do
-    command -v "$tool" >/dev/null 2>&1 || fail "$tool isn't installed"
+    command -v "$tool" >/dev/null 2>&1 || fail "$tool isn't installed, so the commit is blocked"
   done
+  # fingerprint's git calls are checked where it's called, not by this trap.
   set -e
-  trap 'fail "it failed on line $LINENO"' ERR
+  trap 'fail "it failed on line $LINENO, so the commit is blocked"' ERR
   repo_root=$(git rev-parse --show-toplevel)
   cd "$repo_root"
   marker="$(git rev-parse --git-dir)/code-review-ok"
@@ -49,13 +50,15 @@ changed_files() {
 }
 
 # Hashes the file list too, so adding, renaming, or moving an untracked file
-# (even an empty one) after --mark re-arms the gate.
+# (even an empty one) after --mark re-arms the gate. --binary puts the content
+# of changed binary files in the diff, so a second edit to one re-arms it too.
+# Returns non-zero if git fails, instead of hashing partial output.
 fingerprint() {
-  {
-    changed_files
-    git diff HEAD -- "${pathspec[@]}"
-    git ls-files --others --exclude-standard -z -- "${pathspec[@]}" | xargs -0 cat -- 2>/dev/null || true
-  } | shasum -a 256 | cut -d' ' -f1
+  local list diff untracked
+  list=$(changed_files) || return 1
+  diff=$(git diff --binary HEAD -- "${pathspec[@]}") || return 1
+  untracked=$(git ls-files --others --exclude-standard -z -- "${pathspec[@]}" | { xargs -0 cat -- 2>/dev/null || true; } | shasum -a 256) || return 1
+  printf '%s\n%s\n%s\n' "$list" "$diff" "$untracked" | shasum -a 256 | cut -d' ' -f1
 }
 
 # A value after a global option: one shell word, which may include quoted
@@ -78,12 +81,15 @@ global_opt="(-[Cc][[:space:]]+${value}|--(git-dir|work-tree|namespace|super-pref
 #   in it: treated as a commit, to be safe.
 is_commit() {
   local cmd=$1 segment rest prefix
+  # An optional separator, an optional path (greedy, so /usr/local/git/bin/git
+  # strips up to the last /), then git and the rest of the invocation.
+  local invocation='^[^[:alnum:]_.~/-]?([^[:space:]]*/)?git[[:space:]]+(.*)$'
   # Join backslash-continued lines.
   cmd=${cmd//$'\\\n'/ }
   while IFS= read -r segment; do
     [ -z "$segment" ] && continue
-    rest=${segment#*git}
-    rest=${rest#"${rest%%[![:space:]]*}"}
+    [[ $segment =~ $invocation ]] || continue
+    rest=${BASH_REMATCH[2]}
     # Skip the global options, so the subcommand comes first.
     prefix=$(grep -oE "^(${global_opt})*" <<<"$rest" || true)
     rest=${rest#"$prefix"}
@@ -107,7 +113,8 @@ is_commit() {
 case "${1:-}" in
   --mark)
     setup
-    fingerprint >"$marker"
+    fp=$(fingerprint) || fail "git couldn't read the changes, so nothing was marked"
+    echo "$fp" >"$marker"
     echo "Marked current code changes as reviewed."
     exit 0
     ;;
@@ -133,7 +140,8 @@ setup
 files=$(changed_files)
 [ -z "$files" ] && exit 0
 
-if [ -f "$marker" ] && [ "$(cat "$marker")" = "$(fingerprint)" ]; then
+fp=$(fingerprint) || fail "git couldn't read the changes, so the commit is blocked"
+if [ -f "$marker" ] && [ "$(cat "$marker")" = "$fp" ]; then
   exit 0
 fi
 

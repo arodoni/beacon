@@ -80,7 +80,14 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
   // cancels.
   useEffect(() => {
     if (!unsaved) return;
+    // Set for a moment after the user confirms leaving through a link, so a
+    // link that does a full page load doesn't ask again through
+    // beforeunload. It clears itself, so if the navigation stalls and the
+    // user stays, a later reload or tab close still asks.
+    let leaveConfirmed = false;
+    let confirmTimer: number | undefined;
     function warn(event: BeforeUnloadEvent) {
+      if (leaveConfirmed) return;
       event.preventDefault();
       // Older browsers only show the prompt when returnValue is set.
       event.returnValue = "";
@@ -92,14 +99,23 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
       if (!(link instanceof HTMLAnchorElement)) return;
       if (link.target && link.target !== "_self") return;
       if (link.hasAttribute("download") || link.origin !== window.location.origin) return;
-      // Links to the Editor itself, with or without a trailing slash, an
-      // #anchor, or another ?page=, keep the Editor and its edits in place.
+      // A link to the Editor itself (trailing slashes ignored) would only
+      // change the URL, such as dropping ?page= or naming another page, while
+      // the same page stays open. Keep the Editor and its URL as they are.
+      // An #anchor on the current URL still scrolls.
       const trim = (path: string) => path.replace(/\/+$/, "");
-      if (trim(link.pathname) === trim(window.location.pathname)) return;
+      if (trim(link.pathname) === trim(window.location.pathname)) {
+        if (link.search === window.location.search && link.hash) return;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (window.confirm("Discard your unsaved edits to this page?")) {
-        // Already confirmed: a link that does a full page load, such as
-        // /llms-full.txt, shouldn't ask again through beforeunload.
-        window.removeEventListener("beforeunload", warn);
+        leaveConfirmed = true;
+        window.clearTimeout(confirmTimer);
+        confirmTimer = window.setTimeout(() => {
+          leaveConfirmed = false;
+        }, 1000);
         return;
       }
       event.preventDefault();
@@ -108,6 +124,7 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", guardLink, true);
     return () => {
+      window.clearTimeout(confirmTimer);
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("click", guardLink, true);
     };
@@ -198,6 +215,8 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
     setToken(null);
     setLogin(null);
     setCreatedPr(null);
+    // Without the PR link, edits shouldn't look sent: show them as unsaved.
+    setSentContent(null);
   }
 
   function confirmDiscard(): boolean {
