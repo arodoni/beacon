@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, errors, type Page, type Route } from "@playwright/test";
 
 /**
  * The Editor talks to api.github.com from the browser. Every call is mocked
@@ -53,6 +53,34 @@ async function mockGitHub(page: Page, { fork = false } = {}): Promise<Call[]> {
     return route.fulfill({ status: 500, json: { message: `unexpected ${method} ${url}` } });
   });
   return calls;
+}
+
+/** Records each dialog's type and dismisses it. */
+function recordDialogs(page: Page): string[] {
+  const dialogs: string[] = [];
+  page.on("dialog", async (dialog) => {
+    dialogs.push(dialog.type());
+    await dialog.dismiss();
+  });
+  return dialogs;
+}
+
+/**
+ * Reloads when a beforeunload prompt is expected, and fails unless one
+ * appears. Dismissing the prompt cancels the navigation, so the reload never
+ * finishes: once the prompt has appeared, only that reload timeout is
+ * expected, and any other error still fails the test.
+ */
+async function reloadExpectingPrompt(page: Page) {
+  const prompt = page.waitForEvent("dialog", {
+    predicate: (dialog) => dialog.type() === "beforeunload",
+    timeout: 10_000,
+  });
+  const reload = page.reload({ timeout: 3000 }).catch((error) => {
+    if (!(error instanceof errors.TimeoutError)) throw error;
+  });
+  await prompt;
+  await reload;
 }
 
 test.describe("Editor", () => {
@@ -123,6 +151,85 @@ test.describe("Editor", () => {
     expect((put?.body as { branch: string }).branch).toMatch(/^editor\/quickstart-\d{8}-\d{6}$/);
     const pr = calls.find((c) => c.url === `${repo}/pulls`);
     expect(pr?.body).toMatchObject({ base: "main", draft: false, title: "Update quickstart.mdx" });
+  });
+
+  test("asks before a reload drops unsaved edits", async ({ page }) => {
+    await mockGitHub(page);
+    await page.goto("/dashboard/editor/?page=quickstart.mdx");
+    await expect(page.getByTestId("opened-doc")).toContainText("content/docs/quickstart.mdx");
+
+    const dialogs = recordDialogs(page);
+
+    // No edits: the reload goes through without a prompt.
+    await page.reload();
+    await expect(page.getByTestId("opened-doc")).toContainText("content/docs/quickstart.mdx");
+    expect(dialogs).toEqual([]);
+
+    // With edits, the browser asks first. Dismissing it keeps the edits.
+    const editor = page.getByLabel("Markdown editor");
+    await editor.fill(`${quickstart}\nAn unsaved line.\n`);
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+    // Chromium only shows a beforeunload prompt after a user gesture on the page.
+    await page.getByTestId("opened-doc").click();
+    await reloadExpectingPrompt(page);
+    await expect.poll(() => dialogs).toEqual(["beforeunload"]);
+    await expect(editor).toHaveValue(/An unsaved line\./);
+
+    // Back to the opened text: no prompt again.
+    await editor.fill(quickstart);
+    await expect(page.getByText("Unsaved changes")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("opened-doc")).toContainText("content/docs/quickstart.mdx");
+    expect(dialogs).toEqual(["beforeunload"]);
+  });
+
+  test("doesn't ask before a reload once the edits are in a pull request", async ({ page }) => {
+    await mockGitHub(page);
+    await page.goto("/dashboard/editor/?page=quickstart.mdx");
+    await page.getByLabel("GitHub personal access token").fill("github_pat_test");
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await expect(page.getByText("@tester")).toBeVisible();
+
+    const dialogs = recordDialogs(page);
+    const editor = page.getByLabel("Markdown editor");
+    await editor.fill(`${quickstart}\nSent in a PR.\n`);
+    await page.getByRole("button", { name: "Create PR" }).click();
+    await expect(page.getByRole("link", { name: "Opened pull request #7" })).toBeVisible();
+    await expect(page.getByTestId("opened-doc")).toContainText("Sent in PR #7");
+    await expect(page.getByText("Unsaved changes")).toHaveCount(0);
+
+    await page.getByTestId("opened-doc").click();
+    await page.reload();
+    await expect(page.getByTestId("opened-doc")).toContainText("content/docs/quickstart.mdx");
+    expect(dialogs).toEqual([]);
+  });
+
+  test("asks before an in-app link drops unsaved edits", async ({ page }) => {
+    await mockGitHub(page);
+    await page.goto("/dashboard/editor/?page=quickstart.mdx");
+    await expect(page.getByTestId("opened-doc")).toContainText("content/docs/quickstart.mdx");
+
+    const dialogs = recordDialogs(page);
+    const editor = page.getByLabel("Markdown editor");
+    await editor.fill(`${quickstart}\nAn unsaved line.\n`);
+
+    // A link to the Editor itself, such as the sidebar's, doesn't ask.
+    await page.getByRole("link", { name: "Editor", exact: true }).first().click();
+    await expect(editor).toHaveValue(/An unsaved line\./);
+    expect(dialogs).toEqual([]);
+
+    // Cancelling the prompt keeps the Editor open with the edits.
+    const releaseNotes = page.getByRole("link", { name: "Release Notes" }).first();
+    await releaseNotes.click();
+    await expect.poll(() => dialogs).toEqual(["confirm"]);
+    await expect(page).toHaveURL(/\/dashboard\/editor\//);
+    await expect(editor).toHaveValue(/An unsaved line\./);
+
+    // Accepting it leaves the page.
+    page.removeAllListeners("dialog");
+    page.once("dialog", (dialog) => dialog.accept());
+    await releaseNotes.click();
+    await expect(page).toHaveURL(/\/release-notes/);
   });
 
   test("refuses a ?page= that isn't an editable file", async ({ page }) => {

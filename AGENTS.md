@@ -42,6 +42,18 @@ A PreToolUse hook blocks `git commit` until the current `.mdx` changes under `co
 
 - Run `--mark` and `git commit` as two separate commands. The hook checks before a command runs, so `--mark && git commit` in one line still gets blocked.
 
+## Committing code changes
+
+A second PreToolUse hook blocks `git commit` until the current code changes have been through `/code-review` and been marked. Code is every changed file except docs pages (`content/**/*.mdx`) and media. Other Markdown, such as this file, `README.md`, and skills, counts as code. A commit with both code and docs pages needs both reviews.
+
+- Run the `code-review` skill at `medium` effort. Use `high` for changes to `src/lib/github-editor.ts`, `src/drift/`, or `.github/workflows/`, which handle tokens and repository writes. Don't use `max` or `ultra` unless the user asks. To see which files need a review, run `.claude/hooks/code-review-gate.sh --list`.
+
+- Show the findings to the user and apply only the fixes they accept.
+
+- After the approved fixes are in, mark the review with `.claude/hooks/code-review-gate.sh --mark`, as its own command right before `git commit`. Like the docs mark, any later edit to the code invalidates it, including adding or renaming a file.
+
+- The hook only ever blocks a commit. If it can't check one, such as when `jq` is missing, it blocks the commit, but other commands still run. It doesn't recognize Git aliases for `commit`, such as `git ci`, so use `git commit`. A command that only mentions `git commit` in its text, such as an edit script, can also be blocked. Run such text from a file instead.
+
 ## Git / PR workflow
 
 - When updating code or docs, use the current branch. Don't create a new branch, even if the change seems unrelated to the branch's existing work.

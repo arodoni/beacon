@@ -27,7 +27,7 @@ changed_files() {
 fingerprint() {
   {
     git diff HEAD -- "$pathspec"
-    git ls-files --others --exclude-standard -z -- "$pathspec" | xargs -0 cat 2>/dev/null || true
+    git ls-files --others --exclude-standard -z -- "$pathspec" | xargs -0 cat -- 2>/dev/null || true
   } | shasum -a 256 | cut -d' ' -f1
 }
 
