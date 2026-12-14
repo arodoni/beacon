@@ -1,0 +1,54 @@
+---
+title: Check Agent Access to Documentation
+description: Score how well AI agents can find and read your {{productName}} site with the afdocs command-line tool, and learn to read its scorecard.
+---
+
+# Check Agent Access to Documentation
+
+AI agents, such as coding assistants, read a documentation site differently than people do. They look for plain Markdown, an `llms.txt` index, and pages short enough to read in one fetch.
+
+The afdocs tool is an open-source command-line tool that tests a deployed site against the [Agent-Friendly Documentation Spec](https://agentdocsspec.com/spec/web/) and reports how easily agents can find and read your pages.
+
+## Before you begin
+
+- **Node.js:** You need Node.js with `npx`. The first run downloads afdocs from npm.
+
+- **A deployed site:** The afdocs tool checks a live URL, not your local files. Changes show up in the score only after you deploy them. See [Deployment](/deploy).
+
+## Run the check
+
+Run afdocs against your site's URL:
+
+```sh
+npx afdocs check https://<your-site-url>/ --format scorecard
+```
+
+Replace `<your-site-url>` with your deployed site's domain.
+
+The check fetches your pages over the network and only reads them, so it's safe to run against a production site.
+
+## Read the scorecard
+
+The scorecard starts with an overall score out of 100 and a letter grade. It then scores each category:
+
+- **Content Discoverability:** whether agents can find your `llms.txt` index and whether your pages point to it.
+
+- **Markdown Availability:** whether each page is also served as Markdown.
+
+- **Page Size and Truncation Risk:** whether pages are small enough for an agent to read in full.
+
+- **Content Structure:** whether code blocks, links, and headings survive the conversion to Markdown.
+
+- **URL Stability and Redirects:** whether pages return the right status codes and redirects.
+
+- **Observability and Content Health:** whether `llms.txt` lists every page and the Markdown matches the HTML.
+
+- **Authentication and Access:** whether agents can reach your pages without signing in or being blocked.
+
+Under **Check Results**, each check shows **PASS**, **WARN**, **FAIL**, or **SKIP**. Every **WARN** and **FAIL** includes a **Fix** line that describes the change to make.
+
+{{productName}} already publishes `/llms.txt`, `/llms-full.txt`, and a Markdown copy of each page at the page's URL with `.md` added, so many of these checks pass without extra setup.
+
+## Get more detail
+
+To see which pages caused a warning or failure, add `--verbose`. To get machine-readable results, for example in a CI job, use `--format json`. To see every option, run `npx afdocs check --help`.

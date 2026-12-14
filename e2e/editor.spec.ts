@@ -145,7 +145,7 @@ test.describe("Editor", () => {
     await expect(page.getByText("Unsaved changes")).toBeVisible();
     await createPr.click();
 
-    await expect(page.getByRole("link", { name: "Opened pull request #7" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Opened PR #7" })).toBeVisible();
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.body).toMatchObject({ sha: "blob-sha", message: "Update quickstart.mdx" });
     expect((put?.body as { branch: string }).branch).toMatch(/^editor\/quickstart-\d{8}-\d{6}$/);
@@ -186,6 +186,8 @@ test.describe("Editor", () => {
   test("doesn't ask before a reload once the edits are in a pull request", async ({ page }) => {
     await mockGitHub(page);
     await page.goto("/dashboard/editor/?page=quickstart.mdx");
+    // The token field moves above the PR fields once the page opens.
+    await expect(page.getByTestId("opened-doc")).toContainText("content/docs/quickstart.mdx");
     await page.getByLabel("GitHub personal access token").fill("github_pat_test");
     await page.getByRole("button", { name: "Sign In" }).click();
     await expect(page.getByText("@tester")).toBeVisible();
@@ -194,7 +196,7 @@ test.describe("Editor", () => {
     const editor = page.getByLabel("Markdown editor");
     await editor.fill(`${quickstart}\nSent in a PR.\n`);
     await page.getByRole("button", { name: "Create PR" }).click();
-    await expect(page.getByRole("link", { name: "Opened pull request #7" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Opened PR #7" })).toBeVisible();
     await expect(page.getByTestId("opened-doc")).toContainText("Sent in PR #7");
     await expect(page.getByText("Unsaved changes")).toHaveCount(0);
 
@@ -247,6 +249,48 @@ test.describe("Editor", () => {
     await expect(page.getByText("content/docs/unmerged.mdx isn't on the main branch on GitHub yet.")).toBeVisible();
     await expect(page.getByText(/The token can't access/)).toHaveCount(0);
     await expect(page.getByLabel("Markdown editor")).toHaveCount(0);
+  });
+
+  test("drops a saved token on reload only when GitHub rejects it", async ({ page }) => {
+    await mockGitHub(page);
+    // Routes added later run first, so this decides how GET /user answers.
+    let userAnswer: { status: number; message: string } | null = null;
+    await page.route(`${api}/user`, (route) =>
+      userAnswer
+        ? route.fulfill({ status: userAnswer.status, json: { message: userAnswer.message } })
+        : route.fulfill({ json: { login: "tester" } }),
+    );
+    const saved = () => page.evaluate(() => sessionStorage.getItem("beacon-github-token"));
+
+    await page.goto("/dashboard/editor/");
+    await page.evaluate(() => sessionStorage.setItem("beacon-github-token", "github_pat_test"));
+
+    // A rate limit keeps the token and says why the user is signed out.
+    userAnswer = { status: 403, message: "API rate limit exceeded for 203.0.113.5." };
+    await page.reload();
+    await expect(page.getByText(/couldn't check the token saved in this tab/)).toBeVisible();
+    await expect(page.getByLabel("GitHub personal access token")).toBeVisible();
+    expect(await saved()).toBe("github_pat_test");
+
+    // Once GitHub answers again, a reload signs back in.
+    userAnswer = null;
+    await page.reload();
+    await expect(page.getByText("@tester")).toBeVisible();
+
+    // A 401 means the token is bad, so it's removed.
+    userAnswer = { status: 401, message: "Bad credentials" };
+    await page.reload();
+    await expect(page.getByLabel("GitHub personal access token")).toBeVisible();
+    await expect(page.getByText(/couldn't check the token/)).toHaveCount(0);
+    expect(await saved()).toBeNull();
+
+    // Forget Token removes a token that couldn't be checked.
+    await page.evaluate(() => sessionStorage.setItem("beacon-github-token", "github_pat_test"));
+    userAnswer = { status: 403, message: "API rate limit exceeded for 203.0.113.5." };
+    await page.reload();
+    await page.getByRole("button", { name: "Forget Token" }).click();
+    await expect(page.getByText(/couldn't check the token/)).toHaveCount(0);
+    expect(await saved()).toBeNull();
   });
 
   test("turns off editing on a fork", async ({ page }) => {

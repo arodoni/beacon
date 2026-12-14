@@ -58,9 +58,6 @@ export function MarkdownWorkspace() {
                   Write in Markdown
                 </h2>
               </div>
-              <span className="rounded-full border border-blue-900/20 bg-blue-900/10 px-3 py-1 text-sm font-semibold text-blue-900 dark:border-blue-300/20 dark:bg-blue-300/10 dark:text-blue-200">
-                Live preview
-              </span>
             </div>
             <textarea
               value={content}
@@ -74,16 +71,10 @@ export function MarkdownWorkspace() {
           <div className="rounded-[2rem] border border-slate-900/10 bg-slate-50 p-6 shadow-xl dark:border-white/10 dark:bg-slate-950/80 dark:shadow-slate-950/40">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <p className="text-sm uppercase tracking-[0.28em] text-slate-500 dark:text-slate-400">
-                  Preview
-                </p>
-                <h2 className="mt-3 text-2xl font-semibold text-slate-900 dark:text-white">
-                  Polished docs output
+                <h2 className="text-sm uppercase tracking-[0.28em] text-slate-500 dark:text-slate-400">
+                  Output Preview
                 </h2>
               </div>
-              <span className="rounded-full border border-slate-500/10 bg-slate-900/5 px-3 py-1 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">
-                Markdown rendered live
-              </span>
             </div>
 
             <div
