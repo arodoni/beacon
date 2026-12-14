@@ -57,6 +57,9 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState<null | "signin" | "open" | "pr">(null);
   const [error, setError] = useState<string | null>(null);
+  // Why a token saved in this tab couldn't be checked, such as a rate limit.
+  // Kept apart from `error`, which the page list clears when it loads.
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [createdPr, setCreatedPr] = useState<{
     url: string;
     number: number;
@@ -144,6 +147,11 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
           // Only a 401 means the token is bad. Keep it through a rate limit or
           // a network error, so a later reload can sign in again.
           rejected = err instanceof GitHubError && err.status === 401;
+          if (!rejected) {
+            setSessionError(
+              `The Editor couldn't check the token saved in this tab, so you're signed out for now. ${errorMessage(err)} Reload the page to try again, or sign in.`,
+            );
+          }
         }
       }
       if (saved && name) {
@@ -163,7 +171,14 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
   useEffect(() => {
     if (!sessionReady) return;
     let cancelled = false;
-    Promise.all([client.repoInfo(), client.listDocs()])
+    // Wait for both calls, and prefer the repository's own error: a private
+    // repository fails both, and its message says to sign in.
+    Promise.allSettled([client.repoInfo(), client.listDocs()])
+      .then(([infoResult, listResult]) => {
+        if (infoResult.status === "rejected") throw infoResult.reason;
+        if (listResult.status === "rejected") throw listResult.reason;
+        return [infoResult.value, listResult.value] as const;
+      })
       .then(([info, list]) => {
         if (cancelled) return;
         setIsFork(info.fork);
@@ -214,6 +229,7 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
     );
     if (!name) return;
     sessionStorage.setItem(TOKEN_STORAGE_KEY, candidate);
+    setSessionError(null);
     setToken(candidate);
     setLogin(name);
     setTokenInput("");
@@ -221,6 +237,7 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
 
   function signOut() {
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    setSessionError(null);
     setToken(null);
     setLogin(null);
     setCreatedPr(null);
@@ -286,6 +303,11 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
       if (document.activeElement === node) refocusToken.current = true;
     };
   }, []);
+  // Signing in with Enter unmounts the focused field too. That isn't a move,
+  // so a later Sign Out shouldn't pull focus into the new field.
+  useEffect(() => {
+    if (login) refocusToken.current = false;
+  }, [login]);
 
   const signInForm = (
     <form onSubmit={signIn} className="flex flex-wrap items-center gap-2">
@@ -467,6 +489,11 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
         </>
       )}
 
+      {sessionError && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {sessionError}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {error}

@@ -251,6 +251,40 @@ test.describe("Editor", () => {
     await expect(page.getByLabel("Markdown editor")).toHaveCount(0);
   });
 
+  test("drops a saved token on reload only when GitHub rejects it", async ({ page }) => {
+    await mockGitHub(page);
+    // Routes added later run first, so this decides how GET /user answers.
+    let userAnswer: { status: number; message: string } | null = null;
+    await page.route(`${api}/user`, (route) =>
+      userAnswer
+        ? route.fulfill({ status: userAnswer.status, json: { message: userAnswer.message } })
+        : route.fulfill({ json: { login: "tester" } }),
+    );
+    const saved = () => page.evaluate(() => sessionStorage.getItem("beacon-github-token"));
+
+    await page.goto("/dashboard/editor/");
+    await page.evaluate(() => sessionStorage.setItem("beacon-github-token", "github_pat_test"));
+
+    // A rate limit keeps the token and says why the user is signed out.
+    userAnswer = { status: 403, message: "API rate limit exceeded for 203.0.113.5." };
+    await page.reload();
+    await expect(page.getByText(/couldn't check the token saved in this tab/)).toBeVisible();
+    await expect(page.getByLabel("GitHub personal access token")).toBeVisible();
+    expect(await saved()).toBe("github_pat_test");
+
+    // Once GitHub answers again, a reload signs back in.
+    userAnswer = null;
+    await page.reload();
+    await expect(page.getByText("@tester")).toBeVisible();
+
+    // A 401 means the token is bad, so it's removed.
+    userAnswer = { status: 401, message: "Bad credentials" };
+    await page.reload();
+    await expect(page.getByLabel("GitHub personal access token")).toBeVisible();
+    await expect(page.getByText(/couldn't check the token/)).toHaveCount(0);
+    expect(await saved()).toBeNull();
+  });
+
   test("turns off editing on a fork", async ({ page }) => {
     await mockGitHub(page, { fork: true });
     await page.goto("/dashboard/editor/?page=quickstart.mdx");

@@ -68,7 +68,9 @@ test("explainGitHubError points to the fix", () => {
   const repo = { owner: "arodoni", repo: "beacon" };
   assert.match(explainGitHubError(401, "Bad credentials", repo), /new one/);
   assert.match(explainGitHubError(404, "Not Found", repo, true), /Contents and Pull requests/);
-  assert.match(explainGitHubError(404, "Not Found", repo), /If the repository is private, sign in/);
+  // Signed out, only the repository's own 404 suggests it may be private.
+  assert.match(explainGitHubError(404, "Not Found", repo, false, true), /If the repository is private, sign in/);
+  assert.equal(explainGitHubError(404, "Not Found", repo), "GitHub returned 404: Not Found");
   assert.match(explainGitHubError(409, "conflict", repo), /changed on the default branch/);
 });
 

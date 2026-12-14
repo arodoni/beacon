@@ -121,13 +121,15 @@ export function missingPageMessage(path: string, branch: string): string {
 /**
  * Turns a GitHub error status into a message that says what to do next.
  * `signedIn` says whether the request carried a token, which changes the advice
- * for a rate limit and for a repository that doesn't answer.
+ * for a rate limit. `repoRequest` says whether the call was for the repository
+ * itself: only then does a signed-out 403 or 404 mean it may be private.
  */
 export function explainGitHubError(
   status: number,
   githubMessage: string,
   repo: RepoRef,
   signedIn = false,
+  repoRequest = false,
 ): string {
   const full = `${repo.owner}/${repo.repo}`;
   if (status === 401) return "GitHub rejected the token. It may have expired or been revoked. Sign out and paste a new one.";
@@ -139,6 +141,8 @@ export function explainGitHubError(
       : "GitHub's API rate limit was reached. Without a token, GitHub allows 60 requests an hour from your network. Sign in with your GitHub token to get a higher limit, or try again later.";
   }
   if ((status === 403 || status === 404) && !signedIn) {
+    // Without a token, a missing file or folder isn't a permissions problem.
+    if (!repoRequest) return `GitHub returned ${status}: ${githubMessage}`;
     return `GitHub didn't let the Editor read ${full} without a token. If the repository is private, sign in with a token that can access it. (${githubMessage})`;
   }
   if (status === 403 || status === 404) {
@@ -178,7 +182,7 @@ export class GitHubClient {
       } catch {
         // Keep the status text.
       }
-      throw new GitHubError(explainGitHubError(response.status, githubMessage, this.repo, signedIn), response.status);
+      throw new GitHubError(explainGitHubError(response.status, githubMessage, this.repo, signedIn, path === this.repoPath), response.status);
     }
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
@@ -215,10 +219,10 @@ export class GitHubClient {
       file = await this.request("GET", `${this.repoPath}/contents/${path}`);
     } catch (error) {
       // A 404 here usually means the file isn't on the default branch, not a
-      // token problem. If the repository answers, say so instead.
+      // token problem. If the repository answers, say so instead. If it
+      // doesn't, its own error explains why better than the file's 404.
       if (!(error instanceof GitHubError) || error.status !== 404) throw error;
-      const info = await this.repoInfo().catch(() => null);
-      if (!info) throw error;
+      const info = await this.repoInfo();
       throw new GitHubError(missingPageMessage(path, info.defaultBranch), 404);
     }
     return { path, sha: file.sha, content: decodeBase64Utf8(file.content) };
