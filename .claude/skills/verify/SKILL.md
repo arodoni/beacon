@@ -38,7 +38,7 @@ Log `pageerror` and console errors, take screenshots, and read them as images. F
 
 - **Doc pages:** `/<slug>/` with a trailing slash. Without it, the dev server redirects, and `curl` without `-L` sees an empty page.
 - **Edit This Page:** the button on a doc page links to `/dashboard/editor/?page=<file>.mdx`.
-- **Editor:** `/dashboard/editor/`. The page tree is `getByTestId("doc-tree")`, the opened file is `getByTestId("opened-doc")`, and the editor is `getByLabel("Markdown editor")`. The tree toggle is labeled **Open Doc** while a page is open.
+- **Editor:** `/dashboard/editor/`. The page tree is `getByTestId("doc-tree")`, the opened file is `getByTestId("opened-doc")`, and the editor is `getByLabel("Markdown editor")`. The tree toggle is labeled **Open Page List** while a page is open.
 - **Other Pages:** files in `content/docs/` that aren't in `content/nav.config.ts` belong under **Other Pages** in the tree. Every file in this repo is in the nav, so the group never shows with real data. To see it, intercept the `GET .../contents/content/docs` listing, add an extra `.mdx` entry to the real response, and check that it shows under **Other Pages**.
 - **Unsaved edits:** with edits in the editor, a reload or tab close should show the browser's leave-page prompt. Playwright reports it as a `beforeunload` dialog.
 

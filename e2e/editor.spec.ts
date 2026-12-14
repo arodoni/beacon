@@ -145,7 +145,7 @@ test.describe("Editor", () => {
     await expect(page.getByText("Unsaved changes")).toBeVisible();
     await createPr.click();
 
-    await expect(page.getByRole("link", { name: "Opened pull request #7" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Opened PR #7" })).toBeVisible();
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.body).toMatchObject({ sha: "blob-sha", message: "Update quickstart.mdx" });
     expect((put?.body as { branch: string }).branch).toMatch(/^editor\/quickstart-\d{8}-\d{6}$/);
@@ -186,6 +186,8 @@ test.describe("Editor", () => {
   test("doesn't ask before a reload once the edits are in a pull request", async ({ page }) => {
     await mockGitHub(page);
     await page.goto("/dashboard/editor/?page=quickstart.mdx");
+    // The token field moves above the PR fields once the page opens.
+    await expect(page.getByTestId("opened-doc")).toContainText("content/docs/quickstart.mdx");
     await page.getByLabel("GitHub personal access token").fill("github_pat_test");
     await page.getByRole("button", { name: "Sign In" }).click();
     await expect(page.getByText("@tester")).toBeVisible();
@@ -194,7 +196,7 @@ test.describe("Editor", () => {
     const editor = page.getByLabel("Markdown editor");
     await editor.fill(`${quickstart}\nSent in a PR.\n`);
     await page.getByRole("button", { name: "Create PR" }).click();
-    await expect(page.getByRole("link", { name: "Opened pull request #7" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Opened PR #7" })).toBeVisible();
     await expect(page.getByTestId("opened-doc")).toContainText("Sent in PR #7");
     await expect(page.getByText("Unsaved changes")).toHaveCount(0);
 

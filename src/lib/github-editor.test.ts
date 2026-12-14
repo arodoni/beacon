@@ -67,8 +67,27 @@ test("base64 round-trips UTF-8", () => {
 test("explainGitHubError points to the fix", () => {
   const repo = { owner: "arodoni", repo: "beacon" };
   assert.match(explainGitHubError(401, "Bad credentials", repo), /new one/);
-  assert.match(explainGitHubError(404, "Not Found", repo), /Contents and Pull requests/);
+  assert.match(explainGitHubError(404, "Not Found", repo, true), /Contents and Pull requests/);
+  assert.match(explainGitHubError(404, "Not Found", repo), /If the repository is private, sign in/);
   assert.match(explainGitHubError(409, "conflict", repo), /changed on the default branch/);
+});
+
+test("explainGitHubError tells a rate limit apart from a token problem", () => {
+  const repo = { owner: "o", repo: "r" };
+  const limited = "API rate limit exceeded for 203.0.113.5. (But here's the good news: Authenticated requests get a higher rate limit.)";
+  // Signed out: GitHub's 403 for a rate limit suggests signing in, not token permissions.
+  const signedOut = explainGitHubError(403, limited, repo);
+  assert.match(signedOut, /rate limit was reached/);
+  assert.match(signedOut, /Sign in with your GitHub token to get a higher limit/);
+  assert.doesNotMatch(signedOut, /Contents and Pull requests/);
+  // Signed in: signing in again wouldn't help.
+  const signedIn = explainGitHubError(403, limited, repo, true);
+  assert.match(signedIn, /rate limit was reached\. Try again later\./);
+  assert.doesNotMatch(signedIn, /Sign in/);
+  // Secondary rate limits can come back as 429.
+  assert.match(explainGitHubError(429, "You have exceeded a secondary rate limit.", repo, true), /rate limit was reached/);
+  // A 403 that isn't a rate limit still points to the token's permissions.
+  assert.match(explainGitHubError(403, "Resource not accessible by personal access token", repo, true), /Contents and Pull requests/);
 });
 
 test("missingPageMessage names the file and branch", () => {

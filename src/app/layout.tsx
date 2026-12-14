@@ -1,4 +1,3 @@
-import Script from "next/script";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { beaconName, productName, siteUrl } from "../lib/site";
@@ -44,7 +43,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <Script id="beacon-theme-init" strategy="beforeInteractive">{themeInitScript}</Script>
+        <script
+          id="beacon-theme-init"
+          dangerouslySetInnerHTML={{ __html: themeInitScript }}
+        />
       </head>
       <body className="min-h-full">{children}</body>
     </html>

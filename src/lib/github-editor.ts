@@ -1,5 +1,5 @@
 /**
- * Browser-side GitHub client for the Editor's Open Doc and Create PR flow.
+ * Browser-side GitHub client for the Editor's Open Page List and Create PR flow.
  * Beacon is a static export with no server, so every call goes straight from
  * the browser to api.github.com with the reviewer's own fine-grained personal
  * access token. The token never leaves the browser except in those calls.
@@ -42,7 +42,7 @@ export interface RepoInfo {
 }
 
 export function forkMessage(repo: RepoRef): string {
-  return `${repo.owner}/${repo.repo} is a fork. The Editor doesn't open pages or create pull requests on forks. Use the Editor on the original repository's site instead.`;
+  return `${repo.owner}/${repo.repo} is a fork. The Editor doesn't open pages or create PRs on forks. Use the Editor on the original repository's site instead.`;
 }
 
 export function isEditableDocPath(path: string): boolean {
@@ -118,10 +118,29 @@ export function missingPageMessage(path: string, branch: string): string {
   return `${path} isn't on the ${branch} branch on GitHub yet. A page can only be edited here after it's merged.`;
 }
 
-/** Turns a GitHub error status into a message that says what to do next. */
-export function explainGitHubError(status: number, githubMessage: string, repo: RepoRef): string {
+/**
+ * Turns a GitHub error status into a message that says what to do next.
+ * `signedIn` says whether the request carried a token, which changes the advice
+ * for a rate limit and for a repository that doesn't answer.
+ */
+export function explainGitHubError(
+  status: number,
+  githubMessage: string,
+  repo: RepoRef,
+  signedIn = false,
+): string {
   const full = `${repo.owner}/${repo.repo}`;
   if (status === 401) return "GitHub rejected the token. It may have expired or been revoked. Sign out and paste a new one.";
+  // GitHub answers a rate limit with 403 (or 429), which would otherwise read
+  // as a token permission problem.
+  if ((status === 403 || status === 429) && /rate limit/i.test(githubMessage)) {
+    return signedIn
+      ? "GitHub's API rate limit was reached. Try again later."
+      : "GitHub's API rate limit was reached. Without a token, GitHub allows 60 requests an hour from your network. Sign in with your GitHub token to get a higher limit, or try again later.";
+  }
+  if ((status === 403 || status === 404) && !signedIn) {
+    return `GitHub didn't let the Editor read ${full} without a token. If the repository is private, sign in with a token that can access it. (${githubMessage})`;
+  }
   if (status === 403 || status === 404) {
     return `The token can't access ${full}, or lacks a permission. It needs Contents and Pull requests set to Read and write for this repository. (${githubMessage})`;
   }
@@ -142,7 +161,8 @@ export class GitHubClient {
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
     };
-    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    const signedIn = Boolean(this.token);
+    if (signedIn) headers.Authorization = `Bearer ${this.token}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     const response = await fetch(`${API}${path}`, {
@@ -158,7 +178,7 @@ export class GitHubClient {
       } catch {
         // Keep the status text.
       }
-      throw new GitHubError(explainGitHubError(response.status, githubMessage, this.repo), response.status);
+      throw new GitHubError(explainGitHubError(response.status, githubMessage, this.repo, signedIn), response.status);
     }
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
@@ -217,7 +237,7 @@ export class GitHubClient {
   }): Promise<{ url: string; number: number; branch: string }> {
     const { doc, content, title, description } = input;
     if (!isEditableDocPath(doc.path)) throw new Error(`The Editor can only write content/docs/*.mdx files, not ${doc.path}.`);
-    if (!title.trim()) throw new Error("Enter a pull request title.");
+    if (!title.trim()) throw new Error("Enter a PR title.");
 
     const info = await this.repoInfo();
     if (info.fork) throw new Error(forkMessage(this.repo));
