@@ -1,5 +1,5 @@
 /**
- * Browser-side GitHub client for the Editor's Open Page List and Create PR flow.
+ * Browser-side GitHub client for the Editor's open-page and Create PR flow.
  * Beacon is a static export with no server, so every call goes straight from
  * the browser to api.github.com with the reviewer's own fine-grained personal
  * access token. The token never leaves the browser except in those calls.

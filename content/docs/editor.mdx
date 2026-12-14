@@ -78,6 +78,8 @@ To open a page, edit it, and propose your changes:
 
   <Step title="Sign in">
     Paste your token and click **Sign In**. The Editor shows the GitHub account the token belongs to. If your repository is private, sign in first, because the page list loads only with a token.
+
+    Before you open a page, the token field is next to the repository name. After you open a page, it moves above the pull request fields, under **Sign In to Create a PR**.
   </Step>
 
   <Step title="Edit the page">
@@ -120,6 +122,8 @@ The pull request goes through the same review as any other change:
 - **The token can't access the repository:** The token doesn't have access to the repository, or **Contents** or **Pull requests** isn't set to **Read and write**. Edit the token on GitHub, or create a new one.
 
 - **GitHub's API rate limit was reached:** Without a token, GitHub allows 60 requests an hour from your network. If you're signed in, wait and try again. Otherwise, sign in with your token to get a higher limit, or wait and try again.
+
+- **The Editor couldn't check the token saved in this tab:** GitHub didn't answer when the Editor reloaded, for example because of a rate limit or a network problem, so you're signed out for now but the token is still saved. Reload the page to try again, or click **Forget Token** to remove it from this tab.
 
 - **GitHub didn't let the Editor read the repository without a token:** If the repository is private, GitHub doesn't show it until you sign in. Sign in with your token, which needs access to the repository.
 

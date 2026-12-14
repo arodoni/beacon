@@ -149,7 +149,7 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
           rejected = err instanceof GitHubError && err.status === 401;
           if (!rejected) {
             setSessionError(
-              `The Editor couldn't check the token saved in this tab, so you're signed out for now. ${errorMessage(err)} Reload the page to try again, or sign in.`,
+              `The Editor couldn't check the token saved in this tab, so you're signed out for now. ${errorMessage(err)} Reload the page to try again, sign in, or click Forget Token to remove it from this tab.`,
             );
           }
         }
@@ -210,6 +210,8 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
   ): Promise<T | undefined> {
     setBusy(kind);
     setError(null);
+    // A new action replaces the saved-token message with its own result.
+    setSessionError(null);
     try {
       return await task();
     } catch (err) {
@@ -233,6 +235,12 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
     setToken(candidate);
     setLogin(name);
     setTokenInput("");
+  }
+
+  /** Removes a saved token that couldn't be checked, without signing in. */
+  function forgetToken() {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    setSessionError(null);
   }
 
   function signOut() {
@@ -490,11 +498,18 @@ export function EditorGitHubPanel({ repo, openedDoc, content, onOpen }: Props) {
       )}
 
       {sessionError && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-          {sessionError}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+            {sessionError}
+          </p>
+          <button type="button" onClick={forgetToken} className={secondaryButton}>
+            Forget Token
+          </button>
+        </div>
       )}
-      {error && (
+      {/* While the saved-token message shows, the page list's error is the
+          same failure seen without a token, so it isn't shown twice. */}
+      {error && !sessionError && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {error}
         </p>

@@ -36,6 +36,7 @@ export const nav: NavGroup[] = [
       { title: "Use Editor", href: "/editor" },
       { title: "Deploy Site", href: "/deploy" },
       { title: "Check for Drift", href: "/doc-updates" },
+      { title: "Check Agent Access", href: "/agent-access-check" },
       { title: "Troubleshoot", href: "/troubleshoot" },
     ],
   },

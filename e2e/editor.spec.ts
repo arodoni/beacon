@@ -283,6 +283,14 @@ test.describe("Editor", () => {
     await expect(page.getByLabel("GitHub personal access token")).toBeVisible();
     await expect(page.getByText(/couldn't check the token/)).toHaveCount(0);
     expect(await saved()).toBeNull();
+
+    // Forget Token removes a token that couldn't be checked.
+    await page.evaluate(() => sessionStorage.setItem("beacon-github-token", "github_pat_test"));
+    userAnswer = { status: 403, message: "API rate limit exceeded for 203.0.113.5." };
+    await page.reload();
+    await page.getByRole("button", { name: "Forget Token" }).click();
+    await expect(page.getByText(/couldn't check the token/)).toHaveCount(0);
+    expect(await saved()).toBeNull();
   });
 
   test("turns off editing on a fork", async ({ page }) => {
