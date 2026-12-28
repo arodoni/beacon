@@ -15,7 +15,7 @@
 - Use Title Case for UI labels (e.g. nav items, buttons, pane titles). Note this overrides the Google style guide's usual sentence-case preference for headings.
 - Use Sentence case for in-page section titles (H2/H3 headings within docs content), matching the Google style guide's usual preference.
 - Write one paragraph per topic or idea, in docs content, the README, UI copy, and responses. When a paragraph starts covering a second idea, split it into its own paragraph.
-- Always ask and get explicit acceptance before applying a suggested fix or change. Don't implement it as part of surfacing the suggestion.
+- Before making a change the user didn't ask for, such as a fix you're suggesting, describe it and get explicit acceptance. Don't implement it as part of surfacing the suggestion. Changes the user asked for don't need a second confirmation.
 
 ## When expanding features
 
@@ -58,7 +58,7 @@ A second PreToolUse hook blocks `git commit` until the current code changes have
 
 - When updating code or docs, use the current branch. Don't create a new branch, even if the change seems unrelated to the branch's existing work.
 - If the current branch is `main`, pull the latest `main`, then create a new feature branch and make the update there. Never commit directly to the `main` branch.
-- Never push commits directly to GitHub. Always open a pull request instead.
+- Push only when the user asks, and never to `main`. Changes reach `main` through a pull request.
 - Never merge a pull request.
 
 See `content/docs/CLAUDE.md` for AI retrieval optimization guidance (frontmatter, heading structure, canonical URLs) that applies when editing docs content.
