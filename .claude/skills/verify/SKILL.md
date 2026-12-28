@@ -22,7 +22,7 @@ curl -s -o /dev/null http://localhost:3100/ || { echo "Dev server didn't start:"
 
 If it doesn't come up within two minutes, read `dev.log`: the usual causes are another Beacon dev server already running, port 3100 already in use, or a failing `predev` step.
 
-`predev` syncs media and the Markdown mirror first, so the first start takes a few seconds. When you're done, stop only that server: `lsof -ti:3100 -sTCP:LISTEN | xargs kill`.
+`predev` syncs media and the Markdown mirror first, so the first start takes a few seconds. When you're done, stop only that server: `lsof -ti:3100 -sTCP:LISTEN | xargs kill`. Stop the port 3100 server before running `npm run test:e2e`, because Playwright starts its own on port 3000.
 
 ## Drive
 

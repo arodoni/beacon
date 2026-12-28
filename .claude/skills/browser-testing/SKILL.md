@@ -55,7 +55,8 @@ writing a permanent test isn't the point, you just need to *see* the page.
 1. If Beacon is already running on port 3000, use that server and don't stop
    it. Next.js allows only one dev server per project folder. Otherwise, start
    one on port 3100: the `verify` skill's Launch section has the commands to
-   start it, wait for it, and stop it.
+   start it, wait for it, and stop it. Stop the port 3100 server before running
+   `npm run test:e2e`, because Playwright starts its own on port 3000.
 
 2. Write a small standalone script rather than trying to inspect things by
    reading code or curling HTML - both miss CSS/JS-driven bugs entirely.
