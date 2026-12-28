@@ -3,7 +3,7 @@
 ## Project status
 
 - Beacon is a Next.js 16 project using the App Router.
-- The main UI lives in `src/app/page.tsx` with the Markdown workspace in `src/components/MarkdownWorkspace.tsx`.
+- The home page is `src/app/(site)/page.tsx`. The Editor page is `src/app/(site)/dashboard/editor/page.tsx`, with the Markdown workspace in `src/components/MarkdownWorkspace.tsx`.
 - Styling is implemented using Tailwind CSS v4 and app-level CSS in `src/app/globals.css`.
 
 ## Guidance for AI coding agents

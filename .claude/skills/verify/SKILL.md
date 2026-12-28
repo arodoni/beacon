@@ -9,7 +9,7 @@ Run the app and drive it in a headless browser. Don't run `npm run test:unit` or
 
 ## Launch
 
-Start the dev server on its own port, so it doesn't clash with a server the user already has on 3000:
+If Beacon is already running on port 3000, use that server in place of 3100 below, and don't stop it. Next.js allows only one dev server per project folder. Otherwise, start one on port 3100:
 
 ```bash
 npm run dev -- -p 3100 > <scratchpad>/dev.log 2>&1 &
@@ -20,9 +20,9 @@ done
 curl -s -o /dev/null http://localhost:3100/ || { echo "Dev server didn't start:"; tail -30 <scratchpad>/dev.log; }
 ```
 
-If it doesn't come up within two minutes, read `dev.log`: the usual causes are port 3100 already in use or a failing `predev` step.
+If it doesn't come up within two minutes, read `dev.log`: the usual causes are another Beacon dev server already running, port 3100 already in use, or a failing `predev` step.
 
-`predev` syncs media and the Markdown mirror first, so the first start takes a few seconds. When you're done, stop only that server: `lsof -ti:3100 -sTCP:LISTEN | xargs kill`.
+`predev` syncs media and the Markdown mirror first, so the first start takes a few seconds. When you're done, stop only that server: `lsof -ti:3100 -sTCP:LISTEN | xargs kill`. Stop the port 3100 server before running `npm run test:e2e`, because Playwright starts its own on port 3000.
 
 ## Drive
 
@@ -57,4 +57,4 @@ Before closing the context, call `await page.unrouteAll({ behavior: "ignoreError
 - `getByRole("alert")` also matches Next.js's route announcer, which holds the page title. Scope it: `getByTestId("github-panel").getByRole("alert")`.
 - `ControlOrMeta+End` doesn't move to the end of the editor textarea on macOS, so typed text lands mid-file. To append, read the value with `inputValue()` and write it back with `fill()`.
 - Switching pages with unsaved edits opens a `window.confirm`. Handle it with `page.on("dialog", ...)`.
-- The site has no OpenAPI spec, so there are no `/api-reference/...` pages to check.
+- The `/api-reference/<operation>/` pages are generated from `content/openapi.yaml`. Check them when a change touches the spec, `src/lib/openapi.ts`, or `src/components/docs/ApiOperation.tsx`.

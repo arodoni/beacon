@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for working with files in this directory (`content/docs/`). Migrated out of the project-root `AGENTS.md` since it only applies here.
+Guidance for working with files in this directory (`content/docs/`).
 
 ## AI retrieval optimization
 
