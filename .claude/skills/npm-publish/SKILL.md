@@ -21,10 +21,10 @@ git fetch -q origin
 - The current branch must be `main` and match `origin/main`. If the merged
   feature branch is still checked out, run the `merged-to-main` skill first.
 
-- If there are uncommitted changes, stop and show them. A leftover
-  `package.json` version change usually means an earlier publish wasn't
-  committed. Compare it with `npm view create-beacon-docs version` and ask the
-  user what to do.
+- If a `bump-create-beacon-docs-*` branch is checked out, or there are
+  uncommitted changes, stop and show them. A leftover `package.json` version
+  change usually means an earlier publish wasn't committed. Compare it with
+  `npm view create-beacon-docs version` and ask the user what to do.
 
 ## 2. Choose the version bump
 
@@ -61,16 +61,34 @@ If this fails with `E401`, ask the user to run `npm login` themselves. It
 opens a browser, so Claude can't complete it. Without a login, `npm publish`
 fails with a misleading `E404 Not Found - PUT`, not a 401.
 
-## 4. Bump and preview
+## 4. Branch, bump, and preview
+
+Work out the new version from the bump type, and create its branch before
+changing `package.json`, because nothing is edited on main. The branch starts
+from the up-to-date main, so the package still contains only merged code plus
+the new version number.
 
 ```bash
-npm version <patch|minor|major> --no-git-tag-version
-npm publish --dry-run
+git checkout -b bump-create-beacon-docs-<version> &&
+  cd "$(git rev-parse --show-toplevel)/packages/create-beacon-docs" &&
+  npm version <patch|minor|major> --no-git-tag-version &&
+  npm publish --dry-run
 ```
+
+If the branch already exists, an earlier attempt wasn't finished. Stop, show
+what's on it, and ask the user what to do.
 
 The `--dry-run` file list should contain only `index.js`, `template/`,
 `package.json`, `README.md`, and `LICENSE`. If anything else shows up, stop and
 check the `files` field in `package.json`.
+
+Then run the `code-review` skill at `medium` effort and show the findings. A
+hook blocks the commit in step 6 without a review, and a problem found after
+publishing can't be taken back.
+
+The only change here should be the version number. If the user accepts a fix to
+anything else, don't publish: undo the bump, and get the fix merged through its
+own PR first.
 
 ## 5. Publish
 
@@ -103,12 +121,18 @@ version.
 
 ## 6. Commit the version bump
 
-The bump is now an uncommitted change on main. Move it to a branch and commit
-it there:
+Stage the bump and mark the review from step 4:
 
 ```bash
-git checkout -b bump-create-beacon-docs-<version>
+cd "$(git rev-parse --show-toplevel)"
 git add packages/create-beacon-docs/package.json
+.claude/hooks/code-review-gate.sh --mark
+```
+
+Then commit as a separate command, because the hook checks the mark before a
+command runs:
+
+```bash
 git commit -m "Bump create-beacon-docs to <version>"
 ```
 
