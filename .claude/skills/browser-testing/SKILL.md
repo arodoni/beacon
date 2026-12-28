@@ -52,22 +52,18 @@ Use this when investigating something specific - "does this render right,"
 "did my CSS change break this page," "why does this look wrong" - where
 writing a permanent test isn't the point, you just need to *see* the page.
 
-1. Make sure the dev server is up (or let a script's own `chromium.launch()`
-   hit it once it's running):
-   ```bash
-   npm run dev &
-   ```
-   If port 3000 is already held by a stale process, free it first:
-   ```bash
-   lsof -ti:3000 -sTCP:LISTEN | xargs -r kill
-   ```
+1. If Beacon is already running on port 3000, use that server and don't stop
+   it. Next.js allows only one dev server per project folder. Otherwise, start
+   one on port 3100: the `verify` skill's Launch section has the commands to
+   start it, wait for it, and stop it.
 
 2. Write a small standalone script rather than trying to inspect things by
    reading code or curling HTML - both miss CSS/JS-driven bugs entirely.
    The loop that has actually caught real bugs here:
 
    ```js
-   import { chromium } from "playwright";
+   // Absolute path, because a script outside the repo can't resolve its node_modules.
+   import { chromium } from "<repo root>/node_modules/playwright/index.mjs";
 
    const browser = await chromium.launch();
    const page = await browser.newPage();
@@ -76,7 +72,7 @@ writing a permanent test isn't the point, you just need to *see* the page.
      if (msg.type() === "error") console.log("console error:", msg.text());
    });
 
-   await page.goto("http://localhost:3000/<route>", { waitUntil: "networkidle" });
+   await page.goto("http://localhost:<port>/<route>", { waitUntil: "networkidle" });
    await page.screenshot({ path: "/tmp/check.png", fullPage: true });
 
    // If a visual bug is suspected, don't just check the HTML structure -
